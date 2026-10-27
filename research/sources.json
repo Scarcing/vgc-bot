@@ -1,0 +1,30 @@
+{
+  "review_date": "2026-10-16",
+  "revision_status": "HEAD revisions observed with git ls-remote; research references, not a tested dependency lock",
+  "sources": [
+    {
+      "name": "Pokemon Showdown",
+      "url": "https://github.com/smogon/pokemon-showdown",
+      "observed_head": "3a766f2cfb5e51c1e428cfe87d0dba91a8f01640",
+      "role": "Mechanics, validation, local simulation, live protocol"
+    },
+    {
+      "name": "VGC-Bench",
+      "url": "https://github.com/cameronangliss/vgc-bench",
+      "observed_head": "d79f9532947ac114dce1dda2456a590afcd375b2",
+      "role": "Primary reference for doubles BC, population training, evaluation; requires CTS adaptation"
+    },
+    {
+      "name": "poke-env",
+      "url": "https://github.com/hsahovic/poke-env",
+      "observed_head": "7ff6212e4e738efd46f1ea52035b37a8bba1e386",
+      "role": "Protocol and player interface; compare upstream with VGC-Bench fork before selecting dependency"
+    },
+    {
+      "name": "p0",
+      "url": "https://github.com/akkshay0107/p0",
+      "observed_head": "9a821cea20e471caa6db80f34cc0bbb5e1b65f76",
+      "role": "Secondary Champions model and corpus reference; current README describes Bo3 OTS and POSIX training"
+    }
+  ]
+}

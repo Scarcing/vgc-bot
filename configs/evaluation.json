@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "seed": 20261016,
+  "games_per_opponent": 400,
+  "splits": ["validation", "test"],
+  "opponents": ["random", "max_power", "type_heuristic", "untrained", "historical_oldest", "historical_latest"],
+  "sampling": "categorical_as_trained",
+  "interval": "paired_matchup_bootstrap_95_percent",
+  "bootstrap_samples": 3000,
+  "live": {
+    "opponent": "mikumiku37",
+    "format": "gen9championsvgc2026regmc",
+    "maximum_challenges": 3,
+    "concurrency": 1,
+    "cooldown_seconds": 60,
+    "challenge_timeout_seconds": 120,
+    "session_limit_seconds": 1800,
+    "accept_open_team_sheets": false,
+    "ladder_search": false
+  }
+}

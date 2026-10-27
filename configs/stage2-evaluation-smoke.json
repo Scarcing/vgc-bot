@@ -1,0 +1,31 @@
+{
+  "schema": 2,
+  "seed": 2026101602,
+  "run_directory": "artifacts/stage2-evaluation-smoke",
+  "training_directory": "artifacts/stage2",
+  "checkpoint": "checkpoint-00063856-00031694.pt",
+  "checkpoint_sha256": "a7177879d443508a400f19c28567f1b12c83868f09b12d51f7f1bf6b32e448d1",
+  "parallel_battles": 8,
+  "games_per_opponent": 8,
+  "splits": [
+    "validation",
+    "test"
+  ],
+  "opponents": [
+    "random",
+    "max_power",
+    "type_heuristic",
+    "pilot_100k",
+    "stage2_early",
+    "stage2_middle",
+    "stage2_recent"
+  ],
+  "reference_opponents": [
+    "random",
+    "max_power",
+    "type_heuristic"
+  ],
+  "bootstrap_samples": 3000,
+  "sampling": "categorical_as_trained",
+  "test_use": "First frozen evaluation of the stage-two held-out curated team pool; no tuning during this run"
+}

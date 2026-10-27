@@ -1,0 +1,56 @@
+{
+  "checked_at": 1792142991.391687,
+  "state": "paused_resource",
+  "reason": "system RAM reserve",
+  "training_decisions": 0,
+  "optimizer_updates": 0,
+  "remaining_hours": 71.42,
+  "active_workers": 1,
+  "configured_workers": 16,
+  "implementation_unchanged": true,
+  "tests": true,
+  "connection_check": {
+    "checked_at_unix": 1792142593.3977442,
+    "searches_sent": 0,
+    "challenges_sent": 0,
+    "transport": "Local Node direct HTTPS/WebSocket",
+    "server_group": " ",
+    "unrestricted": true
+  },
+  "resources": {
+    "available_ram_gib": 2.82,
+    "process_tree_rss_gib": 0.83,
+    "system_cpu_percent": 32.5,
+    "gpu_free_gib": 9.47,
+    "gpu_used_gib": 6.13,
+    "gpu_utilization_percent": 21.0,
+    "gpu_temperature_c": 54.0,
+    "gpu_power_w": 161.73,
+    "gpu_driver_power_limit_w": 320.0,
+    "disk_free_gib": 1084.2,
+    "sampled_at": 1792142991.0416152
+  },
+  "last_checked_at": 1792143161.2723315,
+  "current_state": "paused_resource",
+  "current_reason": "system RAM reserve",
+  "current_resources": {
+    "available_ram_gib": 1.56,
+    "process_tree_rss_gib": 2.67,
+    "system_cpu_percent": 26.7,
+    "gpu_free_gib": 9.69,
+    "gpu_used_gib": 5.91,
+    "gpu_utilization_percent": 44.0,
+    "gpu_temperature_c": 53.0,
+    "gpu_power_w": 140.71,
+    "gpu_driver_power_limit_w": 320.0,
+    "disk_free_gib": 1084.2,
+    "sampled_at": 1792143160.2512476
+  },
+  "local_stress": {
+    "games": 64,
+    "seconds": 11.43,
+    "max_requests": 82,
+    "hard_switches": 75,
+    "pivots": 21
+  }
+}

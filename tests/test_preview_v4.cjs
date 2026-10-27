@@ -1,0 +1,35 @@
+'use strict';
+const assert=require('assert/strict'), fs=require('fs'), path=require('path');
+const {Dex}=require('../vendor/pokemon-showdown/dist/sim'), dex=Dex.mod('champions');
+const {enumerate,updateBoard}=require('../tools/showdown_bridge.cjs');
+const old=require('../tools/tactics_v3.cjs')(dex), next=require('../tools/preview_v4.cjs')(dex);
+const fixture=JSON.parse(fs.readFileSync(path.join(__dirname,'../research/stage3-feedback-fixtures.json'))).preview;
+const request=fixture.evidence.request, board=fixture.evidence.board, choices=enumerate(request,board);
+const replaceOpponent=names=>({...structuredClone(board),preview:[
+  ...board.preview.filter(p=>p.startsWith('p1|')), ...names.map(n=>'p2|'+n+', L50|')
+]});
+const a=replaceOpponent(['Archaludon','Venusaur','Charizard','Incineroar','Sylveon','Garchomp']);
+const b=replaceOpponent(['Pelipper','Venusaur','Charizard','Incineroar','Sylveon','Garchomp']);
+const oldA=old.encode(request,a,old.initial(),choices),oldB=old.encode(request,b,old.initial(),choices);
+assert.deepEqual(oldA.observation,oldB.observation,'Reproduce missing opponent-preview information in v3 tactical extension');
+assert.deepEqual(oldA.actions,oldB.actions,'V3 tactical preview actions ignore the opposing six');
+const newA=next.encode(request,a,choices),newB=next.encode(request,b,choices);
+assert.notDeepEqual(newA.observation,newB.observation,'V4 sees public species change');
+assert.notDeepEqual(newA.actions,newB.actions,'Preview action matchup features respond to the change');
+assert.equal(newA.observation.length,468);assert(newA.actions.every(v=>v.length===84&&v.every(Number.isFinite)));
+assert.equal(newA.actions.length,180);
+const garchomp=newA.own_species.indexOf('Garchomp');
+assert(newA.pairs[garchomp][0][1]>0,'Special Ground coverage is represented against Archaludon');
+assert(newA.pairs[garchomp][0][2]>=2,'Super-effective coverage is explicit');
+const noGround=structuredClone(request);noGround.side.pokemon[garchomp].moves=['dragonpulse','powergem','protect','swordsdance'];
+assert(next.encode(noGround,a,choices).pairs[garchomp][0][1]<newA.pairs[garchomp][0][1]);
+const injected=structuredClone(a);injected.foeItem='Air Balloon';injected.hiddenTeam={moves:['protect'],evs:{hp:32},ability:'Stamina'};
+assert.deepEqual(next.encode(request,injected,choices),newA,'Unrevealed opponent fields cannot affect preview inputs');
+assert.throws(()=>next.encode(request,a,['team 1123']),/Duplicate/);
+const move=JSON.parse(fs.readFileSync(path.join(__dirname,'../research/stage3-feedback-fixtures.json'))).move;
+const ctx=old.initial();for(const line of move.evidence.history)old.update(ctx,line);
+const info=old.build(move.evidence.request,move.evidence.board,ctx);
+assert(info.foes.some(x=>x.species.name==='Garchomp'));
+const raichu=info.ownEntities[0],ground={id:'earthquake',type:'Ground',category:'Physical',basePower:100,accuracy:100};
+assert(old.damage(ground,info.foes.find(x=>x.species.name==='Garchomp'),raichu,ctx)>0,'Ground threat exists in v3 approximate features; policy did not act on it');
+console.log('Passed: reproduced v3 preview blind spot; v4 public-six coverage, Archaludon matchup sensitivity, hidden-information invariance and Garchomp threat encoding.');

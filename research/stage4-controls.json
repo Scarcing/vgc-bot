@@ -1,0 +1,10 @@
+{
+  "pause_acknowledged": true,
+  "updates_frozen_while_paused": true,
+  "resume_advanced_updates": true,
+  "stop_checkpointed": true,
+  "initial_updates": 2,
+  "resumed_updates": 6,
+  "clean_exit": true,
+  "seconds": 11.13
+}

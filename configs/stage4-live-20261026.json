@@ -1,0 +1,19 @@
+{
+  "run_directory": "artifacts/live-stage4-20261026",
+  "training_directory": "artifacts/stage4-window-20261024",
+  "checkpoint": "checkpoint-01075352-00134932.pt",
+  "checkpoint_sha256": "7d1b1ad96e26388c571ea6991ea4c60b5d9ef4927071338ef6cc308b39bb9e6f",
+  "team_path": "data/curated/benchmark-team.json",
+  "username": "babayagarte",
+  "opponent": "mikumiku37",
+  "format": "gen9championsvgc2026regmc",
+  "concurrency": 1,
+  "target_challenge_games": 10,
+  "deadline_local": "2026-10-26 17:00:00 GMT+8",
+  "deadline_unix": 1793005200.0,
+  "challenge_timeout_seconds": 180,
+  "search_timeout_seconds": 300,
+  "challenge_cooldown_seconds": 90,
+  "between_games_seconds": 10,
+  "seed": 2026102601
+}

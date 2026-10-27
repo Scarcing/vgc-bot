@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "status": "proposed_not_benchmarked",
+  "battle": {
+    "format_id": "gen9championsvgc2026regmc",
+    "best_of": 1,
+    "team_sheets": "closed",
+    "accept_open_team_sheets": false,
+    "game_type": "doubles",
+    "team_size": 6,
+    "picked_team_size": 4,
+    "level": 50
+  },
+  "scope": {
+    "policy": "generalist",
+    "team_building": false,
+    "initial_train_team_target": 64,
+    "expanded_train_team_target": 256,
+    "validation_team_fraction": 0.15,
+    "test_team_fraction": 0.15,
+    "split_unit": "canonical_team_family"
+  },
+  "runtime": {
+    "simulator_bind": "127.0.0.1",
+    "simulator_processes": 4,
+    "concurrent_battles": 16,
+    "learner_device": "cuda",
+    "precision": "bf16_if_supported_else_fp32",
+    "torch_threads_per_worker": 1,
+    "host_memory_budget_gib": 22,
+    "gpu_memory_budget_gib": 12,
+    "checkpoint_retention": 8,
+    "seed": 42
+  },
+  "model": {
+    "encoder": "entity_transformer_plus_gru",
+    "width": 256,
+    "transformer_layers": 4,
+    "attention_heads": 8,
+    "gru_hidden_size": 256,
+    "action_head": "autoregressive_joint_doubles",
+    "privileged_actor_inputs": false,
+    "privileged_critic_inputs": false
+  },
+  "ppo": {
+    "rollout_decisions_per_update": 8192,
+    "sequence_length": 32,
+    "burn_in_decisions": 8,
+    "sequences_per_minibatch": 8,
+    "epochs": 4,
+    "learning_rate": 0.0002,
+    "gamma": 0.995,
+    "gae_lambda": 0.95,
+    "clip_range": 0.2,
+    "target_kl": 0.02,
+    "entropy_coefficient": 0.01,
+    "max_grad_norm": 0.5,
+    "terminal_win_reward": 1.0,
+    "terminal_loss_reward": -1.0,
+    "terminal_draw_reward": 0.0,
+    "dense_reward_enabled": false,
+    "initial_pilot_decisions": 100000,
+    "budget_checkpoints_decisions": [1000000, 5000000, 20000000]
+  },
+  "league": {
+    "latest_policy_fraction": 0.4,
+    "historical_policy_fraction": 0.4,
+    "baseline_or_exploiter_fraction": 0.2,
+    "opponent_fixed_for_entire_battle": true
+  },
+  "evaluation": {
+    "validation_every_updates": 50,
+    "games_per_opponent": 400,
+    "swap_seats": true,
+    "independent_training_seeds": [42, 43, 44],
+    "target_showdown_elo": 1700,
+    "live_games_per_session": 20
+  },
+  "explanation": {
+    "enabled_after_reliability_gate": true,
+    "candidate_joint_actions": 8,
+    "initial_hidden_state_samples": 32,
+    "rollouts_per_state_action": 4,
+    "decision_budget_seconds": 5,
+    "value_is_calibrated_probability": false
+  }
+}

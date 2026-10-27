@@ -1,0 +1,19 @@
+{
+  "schema": 2,
+  "run_directory": "artifacts/live-stage2-mikumiku37-20261016-01",
+  "training_directory": "artifacts/stage2",
+  "checkpoint": "checkpoint-00063856-00031694.pt",
+  "checkpoint_sha256": "a7177879d443508a400f19c28567f1b12c83868f09b12d51f7f1bf6b32e448d1",
+  "team_path": "data/curated/benchmark-team.json",
+  "opponent": "mikumiku37",
+  "format": "gen9championsvgc2026regmc",
+  "maximum_completed_games": 3,
+  "maximum_challenge_requests": 9,
+  "concurrency": 1,
+  "cooldown_seconds": 90,
+  "challenge_timeout_seconds": 120,
+  "session_limit_seconds": 1800,
+  "seed": 2026101603,
+  "accept_open_team_sheets": false,
+  "ladder_search": false
+}

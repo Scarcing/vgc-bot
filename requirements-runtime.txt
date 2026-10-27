@@ -1,0 +1,4 @@
+# PyTorch 2.14.1+cu130 is inherited from the verified base Python installation.
+# This file contains the additional project-local Python packages.
+numpy==2.5.4
+psutil==7.2.2

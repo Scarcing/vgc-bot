@@ -1,0 +1,26 @@
+{
+  "checked_at_unix": 1792141991.929352,
+  "seconds": 10.48,
+  "python_tests": 32,
+  "failures": 0,
+  "errors": 0,
+  "node_tests": {
+    "tests/test_bridge.cjs": {
+      "exit_code": 0,
+      "stdout": "Passed: preview, shared Mega, ally targets, duplicate switches, forced-pass, revival and deterministic encoding.\nPassed: heuristic uses public typing, handles immunity, penalizes direct friendly fire.",
+      "stderr": ""
+    },
+    "tests/test_live_bridge.cjs": {
+      "exit_code": 0,
+      "stdout": "Passed: login framing, CTS refusal, request normalization, rqid, stale orders, one active challenge, three-attempt cap and credential redaction.",
+      "stderr": ""
+    },
+    "tests/test_features_v2.cjs": {
+      "exit_code": 0,
+      "stdout": "Structured feature tests passed",
+      "stderr": ""
+    }
+  },
+  "success": true,
+  "cuda_exit_workaround": "Explicit OS exit after test output/report flush, matching stage2 runner"
+}

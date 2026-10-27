@@ -1,0 +1,50 @@
+{
+  "checks": {
+    "python": {
+      "ok": true,
+      "path": "C:\\Users\\Rafi\\Documents\\Codex Projects\\vgc-bot\\.venv\\Scripts\\python.exe",
+      "detail": "3.15.0"
+    },
+    "node": {
+      "ok": true,
+      "path": "C:\\Users\\Rafi\\AppData\\Local\\Author Software\\nvm\\installs\\v22.18.0\\node.EXE",
+      "detail": "v22.18.0",
+      "minimum_for_proposed_stack": "22.18 (recheck pinned Showdown)"
+    },
+    "git": {
+      "ok": true,
+      "path": "C:\\Users\\Rafi\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\git\\cmd\\git.EXE",
+      "detail": "git version 2.53.0.windows.3"
+    },
+    "nvidia_driver": {
+      "ok": true,
+      "path": "C:\\WINDOWS\\system32\\nvidia-smi.EXE",
+      "detail": "NVIDIA GeForce RTX 5080, 16303 MiB, 610.60"
+    },
+    "torch_cuda_execution": {
+      "ok": true,
+      "version": "2.14.1+cu130",
+      "cuda_runtime": "13.0",
+      "cuda_available": true,
+      "device": "NVIDIA GeForce RTX 5080",
+      "capability": [
+        12,
+        0
+      ],
+      "bf16_supported": true,
+      "smoke_test": "passed"
+    }
+  },
+  "runtime_prerequisites_pass": true,
+  "training_program_implemented": true,
+  "note": "Prerequisite checks do not validate the battle adapter or policy update.",
+  "python_packages": {
+    "torch": "2.14.1+cu130",
+    "numpy": "2.5.4",
+    "psutil": "7.2.2"
+  },
+  "platform": "Windows-11-10.0.26200-SP0",
+  "simulator_commit": "3a766f2cfb5e51c1e428cfe87d0dba91a8f01640",
+  "system_ram_gib": 31.71,
+  "logical_cpus": 24
+}

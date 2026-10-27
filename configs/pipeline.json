@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "stage": "bootstrap_self_play",
+  "format": "gen9championsvgc2026regmc",
+  "seed": 42,
+  "node": "C:/Users/Rafi/AppData/Local/Author Software/nvm/installs/v22.18.0/node.exe",
+  "total_training_games": 10000,
+  "pilot_training_decisions": 100000,
+  "evaluation_every_games": 100,
+  "evaluation_games": 12,
+  "max_requests_per_game": 600,
+  "pool_train": 64,
+  "pool_validation": 16,
+  "pool_test": 16,
+  "resources": {
+    "job_memory_gib": 20,
+    "cpu_hard_cap_percent": 60,
+    "cpu_affinity_fraction": 0.75,
+    "torch_threads": 2,
+    "torch_vram_gib": 10,
+    "min_system_available_gib": 6,
+    "min_gpu_free_gib": 3,
+    "min_disk_free_gib": 20,
+    "gpu_work_duty_fraction": 0.65,
+    "poll_seconds": 2,
+    "checkpoint_keep": 4,
+    "league_keep": 6,
+    "max_metrics_mib": 100
+  },
+  "model": {"observation_dim": 512, "action_dim": 128, "hidden": 128},
+  "training": {
+    "learning_rate": 0.0002,
+    "ppo_clip": 0.2,
+    "ppo_epochs": 2,
+    "entropy_coefficient": 0.01,
+    "value_coefficient": 0.5,
+    "max_grad_norm": 0.5,
+    "discount": 0.995,
+    "snapshot_every_games": 50,
+    "historical_opponent_fraction": 0.4
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "checked_at": 1792131639.0010915,
+  "state": "teacher_training",
+  "training_decisions": 8753,
+  "optimizer_updates": 296,
+  "simulator_failures": 0,
+  "resumed_after_pause": true,
+  "source_manifest_unchanged": true,
+  "tests_passed": true,
+  "selected_paste_matches_current_public_source": true,
+  "resources": {
+    "available_ram_gib": 8.37,
+    "process_tree_rss_gib": 3.14,
+    "system_cpu_percent": 15.0,
+    "gpu_free_gib": 12.76,
+    "gpu_used_gib": 2.84,
+    "gpu_utilization_percent": 5.0,
+    "gpu_temperature_c": 42.0,
+    "gpu_power_w": 55.57,
+    "gpu_driver_power_limit_w": 320.0,
+    "disk_free_gib": 1109.6,
+    "sampled_at": 1792131638.5213144
+  },
+  "heartbeat_age_seconds": 0.22
+}

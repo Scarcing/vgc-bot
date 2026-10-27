@@ -1,0 +1,15 @@
+# Stage-two direct challenges
+
+The user requested three games against mikumiku37 after the frozen 4,000-game evaluation. `configs/stage2-live-evaluation.json` fixes the final million-decision checkpoint, target account, Champions M-C Bo1 format and curated validation team MC463 (Riopaser's Frankfurt champion team). The same complete published team/spreads are used for all three games so the benchmark is not mixed with generated teams. Recurrent memory resets each game; weights remain frozen.
+
+The new command is `python -m vgc_pipeline.live_stage2 run --password-prompt`. Status is available with `python -m vgc_pipeline.live_stage2 status`; `stop` exits the session and forfeits an active timed battle if necessary. Starting requires runtime credentials; they are passed only through the local Python/Node processes and never written to artifacts. The old `vgc_pipeline.live` remains the preserved pilot client.
+
+The adapter runs through the same local Node executable and direct HTTPS/WebSocket connection as the previous benchmark. It changes no proxies, routing, IP addresses or accounts. It verifies Showdown's reported user group before sending a challenge. A service restriction stops the session; a known restriction cannot be retried without an explicit normal-connection recheck.
+
+There is one outstanding challenge or active battle at a time. The target is **three completed games**, with a 90-second cooldown between requests. Busy/unaccepted requests are not losses and do not consume the completed-game target. At most nine challenge requests and 30 minutes are allowed in this particular batch; these are local retry bounds, not a claim that the opponent has a lifetime fight limit. The durable session ledger reserves each request before sending; an interrupted pending request requires review rather than automatic replay.
+
+Stage-two live encoding uses the same 832 observation and 256 candidate-action inputs as local training. Pure feature parity was tested against actual local player-stream fixtures at preview, move and forced switch. The adapter strips transport request IDs and normalizes the own account display name, refuses open sheets and unexpected opponents/formats, and rejects stale choices. Policy inference is categorical, matching training and frozen evaluation.
+
+The process inherits the 85% CPU ceiling, 24 GiB RAM cap, RAM/VRAM reserves, 320 W driver cap and temperature monitoring. A resource/infrastructure failure during a timed battle ends that test explicitly; it is not treated as a competitive loss. There is no optimizer, ladder search, unsolicited chat or automatic public replay upload.
+
+Session artifacts are under `artifacts/live-stage2-mikumiku37-20261016-01`: `manifest.json`, `session.json`, `status.json`, `report.md`, the exact `team.txt`, per-room player-visible transcripts and decision logs, plus final model-integrity checks. Battle room links may expire; local logs remain. A three-game result against one specialist opponent cannot establish a ladder rating.

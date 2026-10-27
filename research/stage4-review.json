@@ -1,0 +1,218 @@
+{
+  "reviewed_at_unix": 1792487508.7435572,
+  "parameters": 2084932,
+  "pilot": {
+    "state": "stage_complete",
+    "aggregate_decisions": 20118,
+    "learner_requests": 16309,
+    "games": 936,
+    "updates": 516,
+    "validation_games": 160,
+    "simulator_failures": 0,
+    "handled_unavailable_choices": 4,
+    "session_seconds": 238.1,
+    "phase_timings": {
+      "rollout_seconds": 119.14642409986118,
+      "update_seconds": 101.2010808000341
+    },
+    "latest_validation": {
+      "training_decisions": 20118,
+      "opponents": {
+        "stage3": {
+          "games": 20,
+          "wins": 7,
+          "draws": 0,
+          "score": 0.35,
+          "move_requests": 134,
+          "hard_switch_orders": 5,
+          "pivot_move_orders": 1,
+          "switch_opportunities": 8,
+          "switch_opportunities_taken": 1
+        },
+        "tactical": {
+          "games": 20,
+          "wins": 4,
+          "draws": 0,
+          "score": 0.2,
+          "move_requests": 130,
+          "hard_switch_orders": 8,
+          "pivot_move_orders": 0,
+          "switch_opportunities": 0,
+          "switch_opportunities_taken": 0
+        },
+        "type_heuristic": {
+          "games": 20,
+          "wins": 9,
+          "draws": 0,
+          "score": 0.45,
+          "move_requests": 115,
+          "hard_switch_orders": 1,
+          "pivot_move_orders": 0,
+          "switch_opportunities": 7,
+          "switch_opportunities_taken": 0
+        },
+        "max_power": {
+          "games": 20,
+          "wins": 12,
+          "draws": 0,
+          "score": 0.6,
+          "move_requests": 131,
+          "hard_switch_orders": 5,
+          "pivot_move_orders": 0,
+          "switch_opportunities": 1,
+          "switch_opportunities_taken": 0
+        }
+      },
+      "pool": "stage3_development_validation_reused_not_fresh",
+      "interpretation": "Monitoring sample only; switch opportunities are heuristic diagnostics, not ground-truth best plays"
+    }
+  },
+  "preview_teaching_gpu_weight_delta_norm": 0.2591531574726105,
+  "public_fixture_diagnostics": {
+    "preview": {
+      "most_likely_order": "team 4156",
+      "probability": 0.06774678081274033,
+      "voluntary_switch_probability": null
+    },
+    "move": {
+      "most_likely_order": "move 1 2 mega, move 1 2",
+      "probability": 0.20122970640659332,
+      "voluntary_switch_probability": 0.07096134318753755
+    }
+  },
+  "fixture_limit": "MC451 is a training-corpus approximation to the public matchup, not the actual hidden live opponent set; diagnostic probabilities are not strength.",
+  "observed_resource_samples": {
+    "maximum_gpu_temperature_c": 36.0,
+    "maximum_gpu_power_w": 72.14,
+    "minimum_available_ram_gib": 6.63
+  },
+  "limits": {
+    "job_memory_gib": 26,
+    "cpu_hard_cap_percent": 90,
+    "cpu_affinity_fraction": 0.9,
+    "torch_threads": 4,
+    "torch_vram_gib": 12,
+    "min_system_available_gib": 4,
+    "min_gpu_free_gib": 2,
+    "min_disk_free_gib": 20,
+    "gpu_work_duty_fraction": 0.9,
+    "gpu_power_limit_w": 320,
+    "gpu_pause_temperature_c": 78,
+    "gpu_resume_temperature_c": 72,
+    "poll_seconds": 1,
+    "checkpoint_keep": 4,
+    "league_keep": 32,
+    "max_metrics_mib": 100
+  },
+  "source_integrity": {
+    "stage3": "All recorded source hashes unchanged",
+    "stage4-pilot": "All recorded source hashes unchanged",
+    "stage4-training": "All recorded source hashes unchanged"
+  },
+  "restart_and_league_check": {
+    "games_after_restart": 24,
+    "updates": 14,
+    "league_scores": {
+      "league-00000004.pt": {
+        "rate": 0.45,
+        "games": 3
+      },
+      "league-00000008.pt": {
+        "rate": 0.55,
+        "games": 2
+      },
+      "league-00000016.pt": {
+        "rate": 0.55,
+        "games": 1
+      }
+    }
+  },
+  "controls": {
+    "pause_acknowledged": true,
+    "updates_frozen_while_paused": true,
+    "resume_advanced_updates": true,
+    "stop_checkpointed": true,
+    "initial_updates": 2,
+    "resumed_updates": 6,
+    "clean_exit": true,
+    "seconds": 11.13
+  },
+  "tests": {
+    "checked_at_unix": 1792486836.62814,
+    "seconds": 13.92,
+    "python_tests": 43,
+    "failures": 0,
+    "errors": 0,
+    "node_tests": {
+      "tests/test_bridge.cjs": {
+        "exit_code": 0,
+        "stdout": "Passed: preview, shared Mega, ally targets, duplicate switches, forced-pass, revival and deterministic encoding.\nPassed: heuristic uses public typing, handles immunity, penalizes direct friendly fire.",
+        "stderr": ""
+      },
+      "tests/test_live_bridge.cjs": {
+        "exit_code": 0,
+        "stdout": "Passed: login framing, CTS refusal, request normalization, rqid, stale orders, one active challenge, three-attempt cap and credential redaction.",
+        "stderr": ""
+      },
+      "tests/test_features_v2.cjs": {
+        "exit_code": 0,
+        "stdout": "Structured feature tests passed",
+        "stderr": ""
+      },
+      "tests/test_live_v2.cjs": {
+        "exit_code": 0,
+        "stdout": "Passed: stage-two live/local encoder parity at preview, move and forced switch; finite structured features.",
+        "stderr": ""
+      },
+      "tests/test_tactics_v3.cjs": {
+        "exit_code": 0,
+        "stdout": "Passed: threatened-position switching, Mega mappings, finite tactical features and volatile reset.",
+        "stderr": ""
+      },
+      "tests/test_ladder_stage3.cjs": {
+        "exit_code": 0,
+        "stdout": "Passed: three serial rated searches, stranger-opponent verification, local/live stage-three parity, request IDs and clock invariance.",
+        "stderr": ""
+      },
+      "tests/test_preview_v4.cjs": {
+        "exit_code": 0,
+        "stdout": "Passed: reproduced v3 preview blind spot; v4 public-six coverage, Archaludon matchup sensitivity, hidden-information invariance and Garchomp threat encoding.",
+        "stderr": ""
+      },
+      "tests/test_features_v4.cjs": {
+        "exit_code": 0,
+        "stdout": "Passed stage-four dimensions, typed public-six sensitivity, finite guide labels and hidden-information invariance.",
+        "stderr": ""
+      },
+      "tests/test_search_v4.cjs": {
+        "exit_code": 0,
+        "stdout": "Passed sampled-world privacy, legal Showdown transitions, defensive candidates, successor dimensions, budget checks and unsupported-state rejection.",
+        "stderr": ""
+      },
+      "tests/test_challenge_stage3.cjs": {
+        "exit_code": 0,
+        "stdout": "Passed: three serial direct challenges, target-opponent verification, local/live stage-three parity, request IDs and clock invariance.",
+        "stderr": ""
+      }
+    },
+    "success": true,
+    "post_fix_targeted_checks": {
+      "tests/test_search_v4.cjs": {
+        "exit_code": 0,
+        "stdout": "Passed sampled-world privacy, legal Showdown transitions, defensive candidates, successor dimensions, budget checks and unsupported-state rejection.",
+        "checked_at_unix": 1792487506.4665885,
+        "source_sha256": "7ae28e260bfcce341861aa89459086200efc06f4a8a69d6cddc4fe2a4ebf9ed2",
+        "includes_counterfactual_branch_isolation_regression": true
+      }
+    }
+  },
+  "limitations": [
+    "Pilot is not stronger than stage three on current small development samples.",
+    "Search supports only fresh first-turn roots and is offline, not connected to training/live inference.",
+    "Search worlds and preview rollout labels are approximate; no optimal-action claim.",
+    "Existing development validation is reused; no fresh final test or new ladder result.",
+    "Long-duration training, a faithful accelerated simulator and fully general history reconstruction remain future work."
+  ],
+  "training_running": false,
+  "continuation": "Prepared, not started; capped at 15 minutes per session; no external games"
+}

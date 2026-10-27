@@ -1,0 +1,27 @@
+'use strict';
+const assert=require('assert/strict'),{Dex}=require('../vendor/pokemon-showdown/dist/sim');
+const {enumerate}=require('../tools/showdown_bridge.cjs'),tactics=require('../tools/tactics_v3.cjs')(Dex.mod('champions'));
+const make=(species,hp,moves,ability='')=>({ident:'p1: '+species,details:species+', L50',condition:hp,active:false,item:'',ability,moves,stats:{atk:140,def:120,spa:140,spd:120,spe:100}});
+const mons=[make('Charizard','30/180',['flamethrower','protect']),make('Rillaboom','200/200',['woodhammer','protect']),make('Gastrodon','210/210',['scald','earthpower'],'stormdrain'),make('Incineroar','200/200',['flareblitz','partingshot'],'intimidate')];
+mons[0].active=mons[1].active=true;
+const request={side:{id:'p1',pokemon:mons},active:[{canMegaEvo:false,moves:[{id:'flamethrower',target:'normal',pp:16},{id:'protect',target:'self',pp:10}]},{moves:[{id:'woodhammer',target:'normal',pp:16},{id:'protect',target:'self',pp:10}]}]};
+const ctx=tactics.initial(),board={preview:[],facts:[],turn:1};
+for(const line of ['|switch|p1a: Charizard|Charizard, L50|30/180','|switch|p1b: Rillaboom|Rillaboom, L50|200/200','|switch|p2a: Tyranitar|Tyranitar, L50|100/100','|switch|p2b: Rhyperior|Rhyperior, L50|100/100','|turn|1'])tactics.update(ctx,line);
+// Encore removes Protect as an escape here; retaining the reserve is useful.
+request.active[0].moves[1].disabled=true;tactics.update(ctx,'|-start|p1a: Charizard|Encore');
+let choices=enumerate(request,board),result=tactics.encode(request,board,ctx,choices);
+assert.equal(result.observation.length,320);assert(result.actions.every(a=>a.length===128&&a.every(Number.isFinite)));
+const best=Math.max(...result.tactical.map(x=>x.score));const bestChoices=choices.filter((_,i)=>Math.abs(result.tactical[i].score-best)<1e-7);
+assert(bestChoices.some(c=>c.startsWith('switch 3')),'Threatened low-HP Fire/Flying should favor the resistant healthy reserve');
+mons[0].item='Charizardite Y';request.active[0].canMegaEvo=true;
+choices=enumerate(request,board);result=tactics.encode(request,board,ctx,choices);
+assert(result.actions.every(a=>a.every(Number.isFinite)),'Champions object-valued Mega Stone maps must be handled');
+tactics.update(ctx,'|-end|p1a: Charizard|Encore');mons[0].condition='180/180';
+tactics.update(ctx,'|switch|p2a: Ferrothorn|Ferrothorn, L50|100/100');tactics.update(ctx,'|switch|p2b: Scizor|Scizor, L50|100/100');
+const favorable=tactics.encode(request,board,ctx,choices),bestFavorable=Math.max(...favorable.tactical.map(x=>x.score));
+assert(choices.some((c,i)=>c.startsWith('move ')&&Math.abs(favorable.tactical[i].score-bestFavorable)<1e-7),'A favorable Fire attack should not be replaced by switching merely to raise switch counts');
+tactics.update(ctx,'|-start|p1a: Charizard|Encore');
+assert(ctx.slots.p1a.volatiles.encore);
+tactics.update(ctx,'|switch|p1a: Gastrodon|Gastrodon, L50|210/210');
+assert(!ctx.slots.p1a.volatiles.encore,'Switching clears volatile pressure in public state');
+console.log('Passed: threatened-position switching, Mega mappings, finite tactical features and volatile reset.');

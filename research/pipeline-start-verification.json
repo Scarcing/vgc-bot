@@ -1,0 +1,69 @@
+{
+  "pid": 36372,
+  "state": "training",
+  "reason": null,
+  "stage": "bootstrap_self_play",
+  "updated_at_unix": 1792121754.1885388,
+  "training_games_completed": 330,
+  "training_decisions": 8279,
+  "target_training_decisions": 100000,
+  "optimizer_updates": 1108,
+  "simulator_failures": 0,
+  "unavailable_choices": 0,
+  "validation_games_completed": 0,
+  "evaluations": 3,
+  "last_loss": 0.49493570625782013,
+  "last_evaluation": {
+    "opponent": "random",
+    "pool": "validation",
+    "games": 12,
+    "wins": 9,
+    "draws": 0,
+    "score": 0.75,
+    "interpretation": "Small diagnostic sample; no competitive-strength claim"
+  },
+  "last_choice": {
+    "seat": "p2",
+    "phase": "move",
+    "turn": 11,
+    "order": "pass, move 2",
+    "candidate_orders": 1
+  },
+  "last_checkpoint": "C:\\Users\\Rafi\\Documents\\Codex Projects\\vgc-bot\\artifacts\\pipeline\\checkpoint-00000330-00001108.pt",
+  "session_seconds": 84.2,
+  "session_decisions_per_second": 61.63,
+  "resources": {
+    "available_ram_gib": 8.86,
+    "process_tree_rss_gib": 2.2,
+    "system_cpu_percent": 14.3,
+    "gpu_free_gib": 12.95,
+    "gpu_used_gib": 2.65,
+    "gpu_utilization_percent": 9.0,
+    "disk_free_gib": 1113.7,
+    "sampled_at": 1792121753.024441
+  },
+  "guardrails": {
+    "job_memory_gib": 20,
+    "cpu_hard_cap_percent": 60,
+    "cpu_affinity_fraction": 0.75,
+    "torch_threads": 2,
+    "torch_vram_gib": 10,
+    "min_system_available_gib": 6,
+    "min_gpu_free_gib": 3,
+    "min_disk_free_gib": 20,
+    "gpu_work_duty_fraction": 0.65,
+    "poll_seconds": 2,
+    "checkpoint_keep": 4,
+    "league_keep": 6,
+    "max_metrics_mib": 100
+  },
+  "effective_windows_limits": {
+    "job_memory_gib": 20.0,
+    "cpu_hard_cap_percent": 60.0,
+    "queried_from_windows": true
+  },
+  "gpu_torch_allocated_gib": 0.067,
+  "gpu_torch_reserved_gib": 0.076,
+  "checkpoint_semantics": "Completed optimizer updates; interrupted battles discarded on restart",
+  "playing_strength": "unvalidated bootstrap; no public ladder play"
+}

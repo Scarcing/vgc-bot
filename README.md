@@ -1,0 +1,49 @@
+# VGC bot — local self-play pipeline
+
+Design for a locally trained, generalist Pokémon Champions Regulation M-C bot: closed team sheets, best of one, bring six / choose four. The eventual targets are approximately 1700 on the matching Showdown ladder and evidence-based turn explanations.
+
+**Status (27 October 2026):** stage-four training finished at its scheduled 26 October, 06:00 GMT+8 deadline: 20,117,901 aggregate decisions, 14,512,211 learner decisions and 1,075,352 completed local battles. Its frozen final checkpoint then recorded 3–4 against mikumiku37 and 4–3 in rated ladder games before the live runner stopped unexpectedly. One additional game has an unverified result. Competitive strength and the 1700 target remain unvalidated. See the [live evaluation and recovery notes](docs/STAGE4_LIVE_20261026.md).
+
+**Training update:** the 100k-decision pilot and 2,400-game frozen evaluation are complete. Two direct challenges against mikumiku37 finished as losses. That initial session's three-attempt batch is complete; it is not a lifetime opponent limit. Stage two adds curated tournament teams with complete spreads, structured features, batched simulations and a baseline-to-self-play curriculum. See [stage-two controls and limits](docs/STAGE2.md) and the [pilot review](docs/PILOT_REVIEW.md).
+
+**Stage-two result:** training finished at 1,000,085 decisions. A 4,000-game frozen evaluation completed without errors: the final policy won 89.5% head-to-head against the original pilot, 70.75% against maximum power and 51.75% against the type-aware baseline. Competitive ladder strength remains unvalidated. See the [stage-two review](docs/STAGE2_REVIEW.md).
+
+Three subsequent serial challenges against mikumiku37 using the curated Riopaser team finished **1–2**, with unchanged weights and no client errors. See the [live evaluation report](artifacts/live-stage2-mikumiku37-20261016-01/report.md).
+
+**Run controls:** the [stage-four self-play window](docs/STAGE4_WINDOW_20261024.md) and the 26 October live evaluation window have ended. Their configurations retain expired absolute deadlines; do not treat `start` as authorization for a new window. `pipeline.ps1` controls the completed training window by default, and `live-stage4.ps1 status` reports the interrupted live session. Resource settings remain 320 W / 78°C pause / 72°C resume with RAM/CPU/VRAM reserves. See the [stage-four implementation](docs/STAGE4.md) for the model and separate offline search/preview tools.
+
+## Repository setup
+
+See [GitHub setup and local-only files](docs/GITHUB.md). Source code, configurations, tests, research fixtures and documentation are versioned. Checkpoints, datasets, generated reports, credentials, virtual environments and the upstream simulator checkout stay local; cloning this repository alone does not restore a trained bot. The configuration files describe this workstation and historical runs and need review on a different computer.
+
+- [Run, monitor, pause and resume the pipeline](docs/PIPELINE.md)
+- [Frozen evaluation and bounded external benchmark](docs/EVALUATION.md)
+- [Stage-two frozen evaluation on curated teams](docs/STAGE2_EVALUATION.md)
+
+- [Architecture and training design](docs/DESIGN.md)
+- [Implementation milestones and acceptance criteria](docs/IMPLEMENTATION.md)
+- [Local environment findings](docs/LOCAL_ENVIRONMENT.md)
+- [Proposed starting configuration](configs/local.json)
+- [Upstream research revisions](research/sources.json)
+
+The design uses Showdown as the mechanics authority, poke-env as the protocol interface, and VGC-Bench as the main training reference. Its open-sheet assumptions need explicit changes for this project. p0 supplies an additional Champions-specific reference. The chosen scope is general play across many teams, including teams withheld from training; automated team building is a separate future feature.
+
+## Run the local checks
+
+Python 3.11+ is enough for these checks; they have no third-party dependencies:
+
+```powershell
+python tools/preflight.py validate
+python tools/preflight.py doctor
+python tools/preflight.py budget --decisions-per-second 100
+```
+
+Use a real Python executable if `python` resolves to the Windows Store alias. `doctor` returns exit code 1 when training prerequisites are missing. Add `--cuda-smoke` to execute a small GPU forward/backward pass after installing a compatible PyTorch build. `budget` is arithmetic using a supplied **measured** throughput, not a speed prediction for this PC. Both seats' actionable decision requests count toward that throughput.
+
+`configs/local.json` contains the longer-term design inputs. The implemented bootstrap consumes `configs/pipeline.json`. The preflight checks do not install software, download models, contact Showdown, or read account credentials. Use the project `.venv\Scripts\python.exe` when running them.
+
+## Account configuration for the live adapter
+
+The current live adapter reads its Showdown password from the user-scoped Windows Credential Manager and passes it to the local Node transport only at runtime. Historical adapters also support runtime prompts or environment variables. Credentials are not committed to this repository.
+
+Training and evaluation run against loopback-only local simulators. Live play is a separate, bounded evaluation stage after the offline gates pass.

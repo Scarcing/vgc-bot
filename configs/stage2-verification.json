@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "stage": "curated_team_curriculum_self_play",
+  "format": "gen9championsvgc2026regmc",
+  "seed": 142,
+  "run_directory": "artifacts/stage2-verification",
+  "corpus_path": "data/curated/corpus.json",
+  "initial_checkpoint": "artifacts/pipeline/checkpoint-00005098-00016436.pt",
+  "initial_checkpoint_sha256": "e5ae0e7b0480666e91328dd40e0aaed62660fb6c6232ee7c8bb4a54be5d13509",
+  "node": "C:/Users/Rafi/AppData/Local/Author Software/nvm/installs/v22.18.0/node.exe",
+  "total_training_games": 100000,
+  "pilot_training_decisions": 2500,
+  "parallel_battles": 8,
+  "teacher_decisions": 256,
+  "evaluation_every_decisions": 600,
+  "evaluation_games": 24,
+  "max_requests_per_game": 600,
+  "resources": {
+    "job_memory_gib": 24,
+    "cpu_hard_cap_percent": 85,
+    "cpu_affinity_fraction": 0.875,
+    "torch_threads": 4,
+    "torch_vram_gib": 12,
+    "min_system_available_gib": 4,
+    "min_gpu_free_gib": 2,
+    "min_disk_free_gib": 20,
+    "gpu_work_duty_fraction": 0.9,
+    "gpu_power_limit_w": 320,
+    "gpu_pause_temperature_c": 78,
+    "gpu_resume_temperature_c": 72,
+    "poll_seconds": 1,
+    "checkpoint_keep": 4,
+    "league_keep": 24,
+    "max_metrics_mib": 100
+  },
+  "model": {
+    "observation_dim": 832,
+    "action_dim": 256,
+    "hidden": 128
+  },
+  "training": {
+    "learning_rate": 0.0002,
+    "ppo_clip": 0.2,
+    "ppo_epochs": 2,
+    "entropy_coefficient": 0.01,
+    "value_coefficient": 0.5,
+    "max_grad_norm": 0.5,
+    "discount": 0.995,
+    "sequence_length": 32,
+    "minibatch_sequences": 8,
+    "snapshot_every_games": 256,
+    "teacher_aux_coefficient": 0.1,
+    "teacher_aux_decay_decisions": 200000,
+    "opponent_mixture": {
+      "self": 0.4,
+      "type_heuristic": 0.3,
+      "max_power": 0.1,
+      "historical": 0.2
+    }
+  }
+}

@@ -1,0 +1,713 @@
+{
+  "games": 64,
+  "seconds": 11.43,
+  "max_requests": 82,
+  "hard_switches": 75,
+  "pivots": 21,
+  "records": [
+    {
+      "teams": [
+        "MC584",
+        "MC145"
+      ],
+      "requests": 37,
+      "hard_switches": 2,
+      "pivots": 1,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC119",
+        "MC534"
+      ],
+      "requests": 21,
+      "hard_switches": 3,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC325",
+        "MC207"
+      ],
+      "requests": 18,
+      "hard_switches": 0,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC12",
+        "MC449"
+      ],
+      "requests": 40,
+      "hard_switches": 2,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner1"
+    },
+    {
+      "teams": [
+        "MC339",
+        "MC532"
+      ],
+      "requests": 30,
+      "hard_switches": 1,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC638",
+        "MC158"
+      ],
+      "requests": 17,
+      "hard_switches": 1,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC148",
+        "MC359"
+      ],
+      "requests": 22,
+      "hard_switches": 0,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC373",
+        "MC341"
+      ],
+      "requests": 24,
+      "hard_switches": 2,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC305",
+        "MC329"
+      ],
+      "requests": 28,
+      "hard_switches": 3,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner1"
+    },
+    {
+      "teams": [
+        "MC196",
+        "MC47"
+      ],
+      "requests": 10,
+      "hard_switches": 0,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner1"
+    },
+    {
+      "teams": [
+        "MC167",
+        "MC465"
+      ],
+      "requests": 12,
+      "hard_switches": 1,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC118",
+        "MC430"
+      ],
+      "requests": 12,
+      "hard_switches": 0,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC19",
+        "MC37"
+      ],
+      "requests": 14,
+      "hard_switches": 1,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner1"
+    },
+    {
+      "teams": [
+        "MC505",
+        "MC513"
+      ],
+      "requests": 20,
+      "hard_switches": 1,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC511",
+        "MC161"
+      ],
+      "requests": 22,
+      "hard_switches": 0,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC345",
+        "MC24"
+      ],
+      "requests": 22,
+      "hard_switches": 1,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC18",
+        "MC69"
+      ],
+      "requests": 23,
+      "hard_switches": 0,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner1"
+    },
+    {
+      "teams": [
+        "MC145",
+        "MC615"
+      ],
+      "requests": 15,
+      "hard_switches": 0,
+      "pivots": 2,
+      "unavailable_choices": 0,
+      "winner": "Learner1"
+    },
+    {
+      "teams": [
+        "MC54",
+        "MC385"
+      ],
+      "requests": 23,
+      "hard_switches": 1,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC365",
+        "MC345"
+      ],
+      "requests": 15,
+      "hard_switches": 0,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC301",
+        "MC356"
+      ],
+      "requests": 25,
+      "hard_switches": 3,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC2",
+        "MC319"
+      ],
+      "requests": 27,
+      "hard_switches": 2,
+      "pivots": 2,
+      "unavailable_choices": 0,
+      "winner": "Learner1"
+    },
+    {
+      "teams": [
+        "MC405",
+        "MC461"
+      ],
+      "requests": 50,
+      "hard_switches": 0,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner1"
+    },
+    {
+      "teams": [
+        "MC144",
+        "MC47"
+      ],
+      "requests": 14,
+      "hard_switches": 0,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner1"
+    },
+    {
+      "teams": [
+        "MC285",
+        "MC530"
+      ],
+      "requests": 32,
+      "hard_switches": 4,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner1"
+    },
+    {
+      "teams": [
+        "MC468",
+        "MC465"
+      ],
+      "requests": 22,
+      "hard_switches": 0,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC547",
+        "MC110"
+      ],
+      "requests": 20,
+      "hard_switches": 1,
+      "pivots": 1,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC605",
+        "MC146"
+      ],
+      "requests": 21,
+      "hard_switches": 1,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner1"
+    },
+    {
+      "teams": [
+        "MC628",
+        "MC619"
+      ],
+      "requests": 21,
+      "hard_switches": 1,
+      "pivots": 1,
+      "unavailable_choices": 0,
+      "winner": "Learner1"
+    },
+    {
+      "teams": [
+        "MC529",
+        "MC24"
+      ],
+      "requests": 18,
+      "hard_switches": 0,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC134",
+        "MC48"
+      ],
+      "requests": 17,
+      "hard_switches": 2,
+      "pivots": 1,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC106",
+        "MC416"
+      ],
+      "requests": 20,
+      "hard_switches": 0,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC71",
+        "MC338"
+      ],
+      "requests": 19,
+      "hard_switches": 1,
+      "pivots": 1,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC74",
+        "MC478"
+      ],
+      "requests": 20,
+      "hard_switches": 2,
+      "pivots": 1,
+      "unavailable_choices": 0,
+      "winner": "Learner1"
+    },
+    {
+      "teams": [
+        "MC68",
+        "MC336"
+      ],
+      "requests": 14,
+      "hard_switches": 1,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC340",
+        "MC507"
+      ],
+      "requests": 24,
+      "hard_switches": 1,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC383",
+        "MC626"
+      ],
+      "requests": 22,
+      "hard_switches": 2,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner1"
+    },
+    {
+      "teams": [
+        "MC580",
+        "MC142"
+      ],
+      "requests": 37,
+      "hard_switches": 2,
+      "pivots": 1,
+      "unavailable_choices": 0,
+      "winner": "Learner1"
+    },
+    {
+      "teams": [
+        "MC16",
+        "MC478"
+      ],
+      "requests": 15,
+      "hard_switches": 1,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner1"
+    },
+    {
+      "teams": [
+        "MC338",
+        "MC170"
+      ],
+      "requests": 29,
+      "hard_switches": 1,
+      "pivots": 1,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC520",
+        "MC579"
+      ],
+      "requests": 20,
+      "hard_switches": 2,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner1"
+    },
+    {
+      "teams": [
+        "MC130",
+        "MC626"
+      ],
+      "requests": 28,
+      "hard_switches": 1,
+      "pivots": 3,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC362",
+        "MC408"
+      ],
+      "requests": 26,
+      "hard_switches": 1,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner1"
+    },
+    {
+      "teams": [
+        "MC465",
+        "MC143"
+      ],
+      "requests": 82,
+      "hard_switches": 0,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner1"
+    },
+    {
+      "teams": [
+        "MC117",
+        "MC238"
+      ],
+      "requests": 18,
+      "hard_switches": 0,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC625",
+        "MC264"
+      ],
+      "requests": 12,
+      "hard_switches": 0,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC31",
+        "MC524"
+      ],
+      "requests": 21,
+      "hard_switches": 2,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC359",
+        "MC598"
+      ],
+      "requests": 74,
+      "hard_switches": 2,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner1"
+    },
+    {
+      "teams": [
+        "MC585",
+        "MC318"
+      ],
+      "requests": 17,
+      "hard_switches": 2,
+      "pivots": 1,
+      "unavailable_choices": 0,
+      "winner": "Learner1"
+    },
+    {
+      "teams": [
+        "MC524",
+        "MC566"
+      ],
+      "requests": 23,
+      "hard_switches": 1,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner1"
+    },
+    {
+      "teams": [
+        "MC256",
+        "MC308"
+      ],
+      "requests": 16,
+      "hard_switches": 0,
+      "pivots": 2,
+      "unavailable_choices": 0,
+      "winner": "Learner1"
+    },
+    {
+      "teams": [
+        "MC162",
+        "MC470"
+      ],
+      "requests": 34,
+      "hard_switches": 4,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner1"
+    },
+    {
+      "teams": [
+        "MC585",
+        "MC86"
+      ],
+      "requests": 16,
+      "hard_switches": 0,
+      "pivots": 1,
+      "unavailable_choices": 0,
+      "winner": "Learner1"
+    },
+    {
+      "teams": [
+        "MC86",
+        "MC389"
+      ],
+      "requests": 43,
+      "hard_switches": 0,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC2",
+        "MC128"
+      ],
+      "requests": 15,
+      "hard_switches": 1,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC560",
+        "MC107"
+      ],
+      "requests": 20,
+      "hard_switches": 2,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC329",
+        "MC581"
+      ],
+      "requests": 24,
+      "hard_switches": 2,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC354",
+        "MC496"
+      ],
+      "requests": 22,
+      "hard_switches": 2,
+      "pivots": 1,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC233",
+        "MC494"
+      ],
+      "requests": 22,
+      "hard_switches": 1,
+      "pivots": 1,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC174",
+        "MC170"
+      ],
+      "requests": 40,
+      "hard_switches": 4,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC327",
+        "MC455"
+      ],
+      "requests": 21,
+      "hard_switches": 1,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner1"
+    },
+    {
+      "teams": [
+        "MC330",
+        "MC193"
+      ],
+      "requests": 13,
+      "hard_switches": 1,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner2"
+    },
+    {
+      "teams": [
+        "MC609",
+        "MC524"
+      ],
+      "requests": 76,
+      "hard_switches": 2,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner1"
+    },
+    {
+      "teams": [
+        "MC403",
+        "MC140"
+      ],
+      "requests": 27,
+      "hard_switches": 0,
+      "pivots": 0,
+      "unavailable_choices": 0,
+      "winner": "Learner1"
+    }
+  ]
+}

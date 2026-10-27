@@ -1,0 +1,31 @@
+{
+  "checks": {
+    "python": {
+      "ok": true,
+      "path": "C:\\Users\\Rafi\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\python\\python.exe",
+      "detail": "3.12.14"
+    },
+    "node": {
+      "ok": false,
+      "path": "C:\\Users\\Rafi\\AppData\\Local\\Author Software\\nvm\\\\.nodejs\\node.EXE",
+      "detail": "No active Node.js version is configured. Run `nvm install <version>` then `nvm use <version>`."
+    },
+    "git": {
+      "ok": true,
+      "path": "C:\\Users\\Rafi\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\git\\cmd\\git.EXE",
+      "detail": "git version 2.53.0.windows.3"
+    },
+    "nvidia_driver": {
+      "ok": true,
+      "path": "C:\\WINDOWS\\system32\\nvidia-smi.EXE",
+      "detail": "NVIDIA GeForce RTX 5080, 16303 MiB, 610.60"
+    },
+    "torch_cuda_execution": {
+      "ok": false,
+      "detail": "PyTorch is not installed in this interpreter"
+    }
+  },
+  "runtime_prerequisites_pass": false,
+  "training_program_implemented": false,
+  "note": "Prerequisite checks do not validate the battle adapter or policy update."
+}

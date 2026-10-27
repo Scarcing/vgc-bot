@@ -1,0 +1,128 @@
+{
+  "scope": "Offline CPU inference, no optimizer and no external battles",
+  "limitation": "Reconstructed matchup using public corpus MC451 (five of six species match game 2); not the hidden actual opponent set or an exact replay",
+  "own_team": "MC463",
+  "opponent_fixture": "MC451",
+  "models": [
+    {
+      "checkpoint": "champion.pt",
+      "decisions": 24138453,
+      "parameters": 986629,
+      "phases": {
+        "preview": {
+          "choices": 180,
+          "voluntary_switch_probability": null,
+          "top_choices": [
+            {
+              "order": "team 1356",
+              "probability": 0.5126797556877136
+            },
+            {
+              "order": "team 2356",
+              "probability": 0.37848377227783203
+            },
+            {
+              "order": "team 4356",
+              "probability": 0.09935452789068222
+            },
+            {
+              "order": "team 6345",
+              "probability": 0.006930690724402666
+            },
+            {
+              "order": "team 2346",
+              "probability": 0.000992144807241857
+            }
+          ]
+        },
+        "move": {
+          "choices": 174,
+          "voluntary_switch_probability": 2.6266131774315813e-05,
+          "top_choices": [
+            {
+              "order": "move 3 1 mega, move 1 2",
+              "probability": 0.35648658871650696
+            },
+            {
+              "order": "move 3 2 mega, move 1 2",
+              "probability": 0.35373735427856445
+            },
+            {
+              "order": "move 3 2 mega, move 4",
+              "probability": 0.21187908947467804
+            },
+            {
+              "order": "move 3 1 mega, move 4",
+              "probability": 0.069235660135746
+            },
+            {
+              "order": "move 4 mega, move 4",
+              "probability": 0.005337740294635296
+            }
+          ]
+        }
+      },
+      "checkpoint_unchanged": true
+    },
+    {
+      "checkpoint": "checkpoint-01611857-00402956.pt",
+      "decisions": 31565675,
+      "parameters": 986629,
+      "phases": {
+        "preview": {
+          "choices": 180,
+          "voluntary_switch_probability": null,
+          "top_choices": [
+            {
+              "order": "team 2346",
+              "probability": 0.4787326455116272
+            },
+            {
+              "order": "team 2356",
+              "probability": 0.30015692114830017
+            },
+            {
+              "order": "team 4356",
+              "probability": 0.16040430963039398
+            },
+            {
+              "order": "team 2345",
+              "probability": 0.045495495200157166
+            },
+            {
+              "order": "team 1356",
+              "probability": 0.008066553622484207
+            }
+          ]
+        },
+        "move": {
+          "choices": 174,
+          "voluntary_switch_probability": 5.873851538707314e-06,
+          "top_choices": [
+            {
+              "order": "move 3 1 mega, move 4",
+              "probability": 0.804491400718689
+            },
+            {
+              "order": "move 3 2 mega, move 4",
+              "probability": 0.1954272836446762
+            },
+            {
+              "order": "move 3 1 mega, move 1 2",
+              "probability": 6.141582707641646e-05
+            },
+            {
+              "order": "move 3 2 mega, move 1 2",
+              "probability": 8.410281225224026e-06
+            },
+            {
+              "order": "move 3 1 mega, move 2",
+              "probability": 5.048106231697602e-06
+            }
+          ]
+        }
+      },
+      "checkpoint_unchanged": true
+    }
+  ]
+}
