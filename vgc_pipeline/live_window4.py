@@ -28,7 +28,10 @@ def main():
     out = (ROOT / cfg['run_directory']).resolve()
     out.relative_to(ROOT)
     out.mkdir(parents=True, exist_ok=True)
-    child = subprocess.Popen([sys.executable, '-m', 'vgc_pipeline.live_stage4', 'run', '--config', args.config],
+    runner = cfg.get('runner_module', 'vgc_pipeline.live_stage4')
+    if runner not in {'vgc_pipeline.live_stage4', 'vgc_pipeline.challenge_batch4', 'vgc_pipeline.ladder_v5'}:
+        raise ValueError('Unknown live runner module')
+    child = subprocess.Popen([sys.executable, '-m', runner, 'run', '--config', args.config],
                              cwd=ROOT, creationflags=subprocess.CREATE_NO_WINDOW)
     started = time.time()
     stop_requested_at = None

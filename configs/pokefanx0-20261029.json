@@ -1,0 +1,25 @@
+{
+  "run_directory": "artifacts/live-pokefanx0-20261029-01",
+  "training_directory": "artifacts/stage4-window-20261024",
+  "checkpoint": "checkpoint-01075352-00134932.pt",
+  "checkpoint_sha256": "7d1b1ad96e26388c571ea6991ea4c60b5d9ef4927071338ef6cc308b39bb9e6f",
+  "username": "babayagarte",
+  "opponent": "pokefanx0",
+  "format": "gen9championsvgc2026regmc",
+  "concurrency": 1,
+  "target_challenge_games": 3,
+  "deadline_local": "2026-10-29 18:32:37 GMT+8",
+  "deadline_unix": 1793269957.507052,
+  "challenge_timeout_seconds": 600,
+  "challenge_cooldown_seconds": 90,
+  "between_games_seconds": 30,
+  "seed": 2026102901,
+  "session_kind": "challenge_batch",
+  "runner_module": "vgc_pipeline.challenge_batch4",
+  "maximum_challenge_requests": 3,
+  "team_paths": [
+    "data/curated/pokefanx0-20261029/MC463.json",
+    "data/curated/pokefanx0-20261029/MC376.json",
+    "data/curated/pokefanx0-20261029/MC627.json"
+  ]
+}

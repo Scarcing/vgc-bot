@@ -41,28 +41,39 @@ def write_report(out, session, status=None, now=None):
              f'Report generated: {timestamp(now)}.', '']
     if status.get('reason'):
         lines += [f"Status: {status['reason']}", '']
+    if session.get('model_variant'):
+        lines += [f"Model variant: {session['model_variant']}.", '']
     if status.get('room'):
         room = status['room']
         lines += [f'[Current / last recorded battle](https://play.pokemonshowdown.com/{room}). '
                   f"Last recorded turn: {status.get('turn', 'unavailable')}.", '']
-    lines += ['Frozen final Stage 4 policy; published Riopaser MC463 team with full stat-point spreads.',
+    multi = bool(session.get('teams'))
+    team_note = 'Frozen final Stage 4 policy; three distinct curated teams with full stat-point spreads.' if multi else 'Frozen final Stage 4 policy; published Riopaser MC463 team with full stat-point spreads.'
+    lines += [team_note,
               'One battle at a time. Every preview, move and replacement waits a random 5–15 seconds from the request.',
               f"Timer requested after three seconds unless already on. Authorized cutoff: {settings['deadline_local']}.",
               'No online weight updates or automatic public replay uploads.', '']
-    for mode, title in [('challenge', 'mikumiku37'), ('search', 'Rated ladder')]:
+    if multi:
+        lines += ['| Team | Composition | Source |', '| --- | --- | --- |']
+        for team in session['teams']:
+            lines.append(f"| {team['id']} — {team['title']} | {team['family'].replace('|', ', ')} | [Paste]({team['paste']}) |")
+        lines.append('')
+    for mode, title in [('challenge', settings.get('opponent', 'mikumiku37')), ('search', 'Rated ladder')]:
+        if mode == 'search' and settings.get('session_kind') == 'challenge_batch':
+            continue
         games = [g for g in session['games'] if g['mode'] == mode and g['result'] in FINISHED]
         counts = {r: sum(g['result'] == r for g in games) for r in FINISHED}
         lines += [f"## {title}: {counts['win']} wins, {counts['loss']} losses, {counts['draw']} draws", '',
-                  '| Attempt | Opponent | Result | Battle | Turns |', '| --- | --- | --- | --- | --- |']
+                  '| Attempt | Team | Opponent | Result | Battle | Turns |', '| --- | --- | --- | --- | --- | --- |']
         for i, g in enumerate(session['games'], 1):
             if g['mode'] != mode:
                 continue
             room = g.get('room')
             link = f'[View battle](https://play.pokemonshowdown.com/{room})' if room else '—'
-            lines.append(f"| {i} | {g.get('opponent', '—')} | {g['result']} | {link} | {g.get('turns', '—')} |")
+            lines.append(f"| {i} | {g.get('team_id', '—')} | {g.get('opponent', '—')} | {g['result']} | {link} | {g.get('turns', '—')} |")
         lines.append('')
     lines += ['Interrupted/unverified games are excluded from the win/loss record; their server result is unknown.',
-              'Ladder opponents can be people or bots. This single-team sample does not establish general multi-team strength.']
+              'This small evaluation sample does not establish general multi-team strength.']
     (out / 'report.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
 
 

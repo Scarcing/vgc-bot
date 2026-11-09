@@ -2,10 +2,15 @@ param(
     [ValidateSet('start','status','pause','resume','stop','validate')]
     [string]$Action = 'status',
     [int]$Games = 100,
-    [ValidateSet('stage4','stage3','stage2','pilot')]
-    [string]$Profile = 'stage4'
+    [ValidateSet('stage5','stage4','stage3','stage2','pilot')]
+    [string]$Profile = 'stage5'
 )
 $ErrorActionPreference = 'Stop'
+if ($Profile -eq 'stage5') {
+    if ($Action -eq 'validate') { throw 'Use tests/test_stage5.py and the separate bounded integration profile for validation.' }
+    & (Join-Path $PSScriptRoot 'stage5.ps1') -Action $Action
+    return
+}
 if ($Profile -eq 'stage4') {
     if ($Action -eq 'validate') { throw 'Use stage-four offline tests and the bounded pilot for validation.' }
     & (Join-Path $PSScriptRoot 'stage4.ps1') -Action $Action
