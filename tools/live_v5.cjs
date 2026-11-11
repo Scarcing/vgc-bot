@@ -15,6 +15,7 @@ const emit = x => process.stdout.write(JSON.stringify(x) + '\n');
 const toID = x => String(x).toLowerCase().replace(/[^a-z0-9]/g, '');
 let socket, username, target, active = null, pending = null, counter = 0, requestSerial = 0, encodingV2 = false, challengeLimit = 100000, deadlineMs=0, deadlineTimer;
 const rooms = new Map();
+let stage5Features;
 const send = (command, room='') => socket.send(room + '|' + command);
 
 function normalizeRequest(raw, seat) {
@@ -37,6 +38,15 @@ function snapshot(state, raw) {
   if (!seat || raw.wait) return;
   state.seat = seat;
   const request = normalizeRequest(raw, seat);
+  const encoded = state.stage5 ? stage5Features.encode(state.stage5, request) : encodeStage4(state, request);
+  const choices = encoded.choices;
+  if (!choices.length) throw new Error('No candidate orders for live request');
+  if(state.pending?.choiceTimer)clearTimeout(state.pending.choiceTimer);
+  state.pending = {id:++requestSerial, choices, rqid:raw.rqid, receivedAt:Date.now(), delayMs:5000+Math.random()*10000};
+  emit({type:'request',room:state.room,seat,id:state.pending.id,phase:request.teamPreview?'preview':request.forceSwitch?'switch':'move',
+        turn:encoded.evidence.board.turn||0, ...encoded});
+}
+function encodeStage4(state, request) {
   const encoded=encodeSnapshot(request,state.history,state.board,true),choices=encoded.choices;
   const extra=tactics.encode(request,state.board,state.context,choices);
   encoded.observation.push(...extra.observation);encoded.actions.forEach((a,i)=>a.push(...extra.actions[i]));
@@ -50,12 +60,8 @@ function snapshot(state, raw) {
   const audit=(request.active||[]).flatMap((slot,i)=>(slot?.moves||[]).map(m=>{const move=mechanics.resolve(Dex.mod('champions').moves.get(m.id||m.move),entities[i],state.beliefContext);return {slot:i,move:move.id,type:move.type,power:move.basePower,conversion:move.conversion,unresolved:move.unresolvedTypeCallback};}));
   encoded.tactical_corrected=correctedActions.tactical;encoded.beliefs=beliefs;encoded.mechanics_audit=audit;
   encoded.evidence={request,history:state.history,board:state.board};
-  if (!choices.length) throw new Error('No candidate orders for live request');
-  if(state.pending?.choiceTimer)clearTimeout(state.pending.choiceTimer);
-  state.pending = {id:++requestSerial, choices, rqid:raw.rqid, receivedAt:Date.now(), delayMs:5000+Math.random()*10000};
-  emit({type:'request',room:state.room,seat,id:state.pending.id,phase:request.teamPreview?'preview':request.forceSwitch?'switch':'move',
-        turn:state.board.turn||0, ...encoded,
-        baseline:choices.map(c=>baselineInfo(c,request,state.board))});
+  encoded.baseline=choices.map(c=>baselineInfo(c,request,state.board));
+  return encoded;
 }
 function checkRoom(state) {
   if (state.verified || !state.players.p1 || !state.players.p2) return;
@@ -79,6 +85,7 @@ function battleMessage(room, lines) {
   if (!state) {
     if (!pending || !room.startsWith(`battle-${FORMAT}-`)) return;
     state={room,players:{},history:[],board:{preview:[],facts:[]},context:tactics.initial(),beliefContext:corrected.initial(),tracker:new beliefTools.Tracker(),verified:false,finished:false}; rooms.set(room,state);
+    if (stage5Features) state.stage5 = stage5Features.createView();
   }
   for (const line of lines) {
     if (line.startsWith('|player|')) {const p=line.split('|'); state.players[p[2]]=p[3];}
@@ -96,12 +103,17 @@ function battleMessage(room, lines) {
     }
     if (line.startsWith('|showteam|')) throw new Error('Unexpected open team sheet reveal');
     if (line.startsWith('|error|')) {
+      if (state.stage5 && line.includes('[Unavailable choice]')) state.stage5.history.push(line);
       emit({type:line.includes('[Unavailable choice]')?'choice_unavailable':'battle_error',room,message:line});
       continue;
     }
     if (/^\|(t:|player|uhtml|uhtmlchange|seed|debug|init|title|j|J|l|L|c|c:|html|raw|inactive|inactiveoff)\|/.test(line)) continue;
-    updateBoard(state.board,line);tactics.update(state.context,line);corrected.update(state.beliefContext,line);state.tracker.event(line,state.beliefContext);
-    state.history.push(line); if(state.history.length>128) state.history.shift();
+    if (state.stage5) {
+      if (!line.startsWith('|sentchoice|')) stage5Features.update(state.stage5, line);
+    } else {
+      updateBoard(state.board,line);tactics.update(state.context,line);corrected.update(state.beliefContext,line);state.tracker.event(line,state.beliefContext);
+      state.history.push(line); if(state.history.length>128) state.history.shift();
+    }
     if (line.startsWith('|')) emit({type:'battle_event',room,line});
     if (line.startsWith('|win|')||line==='|tie') {
       state.finished=true; active=null;clearTimeout(state.timerTask);
@@ -154,6 +166,7 @@ function connect(msg) {
     emit({type:'deadline_reached'});socket.close();setTimeout(()=>process.exit(0),500);
   },deadlineMs-Date.now());
   encodingV2=msg.encoding==='structured-v2';
+  stage5Features = msg.policyStage === 5 ? require('./live_stage5_features.cjs') : undefined;
   challengeLimit=msg.challengeLimit ?? 3;
   if(!Number.isInteger(challengeLimit)||challengeLimit<1||challengeLimit>100000) throw new Error('Invalid bounded request allowance');
   if(msg.mode!=='stage5-ladder-window'||target)throw new Error('Invalid live session mode/target');

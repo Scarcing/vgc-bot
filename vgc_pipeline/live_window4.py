@@ -34,15 +34,14 @@ def main():
     child = subprocess.Popen([sys.executable, '-m', runner, 'run', '--config', args.config],
                              cwd=ROOT, creationflags=subprocess.CREATE_NO_WINDOW)
     started = time.time()
+    heartbeat = started
     stop_requested_at = None
     reason = None
     while child.poll() is None:
         now = time.time()
         status = latest_status(out / 'status.json')
-        heartbeat = status.get('updated_at_unix', started)
-        # A prior session's status does not serve as this new child's heartbeat.
-        if heartbeat < started:
-            heartbeat = started
+        # A transient file-read miss must not erase the latest runner heartbeat.
+        heartbeat = max(heartbeat, status.get('updated_at_unix', started))
         if stop_requested_at is None and (now >= deadline or now - heartbeat > 90):
             reason = 'Authorized live deadline reached' if now >= deadline else 'Live runner heartbeat absent for 90 seconds'
             stop_requested_at = now

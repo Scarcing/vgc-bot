@@ -37,7 +37,7 @@ def run(config_path):
     out.relative_to(ROOT)
     out.mkdir(parents=True, exist_ok=True)
     if time.time() >= cfg['deadline_unix']:
-        raise RuntimeError('08:00 HKT authorization ended; no games started')
+        raise RuntimeError('Authorized cutoff has passed; no games started')
     import msvcrt
     lock = (out / 'schedule.lock').open('a+b')
     lock.seek(0)
@@ -69,9 +69,11 @@ def run(config_path):
         if time.monotonic() - last_report < 10 and state not in ('complete', 'failed', 'stopped'):
             return
         last_report = time.monotonic()
-        lines = ['# Overnight rated evaluation', '', f"**State: {state}** — updated {local_time(time.time())}",
+        policy = ('Frozen Stage 5 Final' if cfg.get('policy_stage') == 5 else
+                  'Frozen Stage 4 weights plus versioned mechanics/belief correction')
+        lines = ['# Rated ladder evaluation', '', f"**State: {state}** — updated {local_time(time.time())}",
                  f"Hard cutoff: **{cfg['deadline_local']}**. One battle at a time; random 5–15 second choices; timer after three seconds.",
-                 'Frozen Stage 4 weights plus versioned mechanics/belief correction. CPU inference; no online learning.',
+                 f'{policy}. CPU inference with frozen weights.',
                  'Ordinary Showdown ladder cannot exclude bot accounts. Known bot games are marked; other opponents remain unclassified.', '',
                  '| Block | Play window | State | Wins | Losses | Draws | Report |', '| --- | --- | --- | --- | --- | --- | --- |']
         all_games = []

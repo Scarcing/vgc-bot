@@ -1,0 +1,27 @@
+{
+  "run_directory": "artifacts/ladder-20261109-stage5",
+  "training_directory": "artifacts/stage5-20261030",
+  "checkpoint": "checkpoint-00845824-00158619.pt",
+  "checkpoint_sha256": "eafc2389dd6d372a0eb80392838ab76153a62518348de94fea73cf3b15dd201e",
+  "username": "babayagarte",
+  "format": "gen9championsvgc2026regmc",
+  "concurrency": 1,
+  "deadline_local": "2026-11-09 11:46:44 HKT",
+  "deadline_unix": 1794196004.244698,
+  "between_games_seconds": 10,
+  "seed": 2026110905,
+  "session_kind": "rated_ladder_schedule",
+  "runner_module": "vgc_pipeline.ladder_v5",
+  "team_paths": [
+    "data/curated/pokefanx0-20261029/MC463.json",
+    "data/curated/pokefanx0-20261029/MC376.json",
+    "data/curated/pokefanx0-20261029/MC627.json"
+  ],
+  "search_timeout_seconds": 300,
+  "known_bot_accounts": [
+    "mikumiku37",
+    "champlabbot"
+  ],
+  "usage_priors_path": "data/usage/2026-09/priors.json",
+  "policy_stage": 5
+}

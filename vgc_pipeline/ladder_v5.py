@@ -1,4 +1,4 @@
-"""Frozen Stage 4 plus versioned mechanics/belief correction; one bounded rated-ladder block."""
+"""One bounded rated-ladder block using a frozen policy."""
 from __future__ import annotations
 
 import argparse
@@ -46,6 +46,15 @@ def run(settings, out):
     from .model4 import Policy4
     from .resources import apply_limits, ResourceMonitor
     from .stage4 import ENCODING, packed3
+
+    stage5 = settings.get('policy_stage', 4) == 5
+    model_class = Policy4
+    variant = 'frozen-v4-plus-mechanics-beliefs-v5'
+    if stage5:
+        from .model5 import Policy5
+        from .stage5 import ENCODING
+        model_class = Policy5
+        variant = 'frozen-stage5-final'
 
     deadline = settings['deadline_unix']
     if time.time() >= deadline:
@@ -95,7 +104,7 @@ def run(settings, out):
         last_status = time.monotonic()
         payload = {'state': state, 'pid': os.getpid(), 'updated_at_unix': time.time(),
                    'deadline_unix': deadline, 'deadline_local': settings['deadline_local'],
-                   'concurrency': 1, 'evaluated_games': len(records(session, 'search')), 'variant': 'frozen-v4-plus-mechanics-beliefs-v5',
+                   'concurrency': 1, 'evaluated_games': len(records(session, 'search')), 'variant': variant,
                    'challenge_completed': len(records(session, 'challenge')),
                    'ladder_completed': len(records(session, 'search')),
                    'room': active, 'weights_frozen': True, 'online_learning': False,
@@ -176,7 +185,7 @@ def run(settings, out):
             raise RuntimeError('Training implementation fingerprint changed')
         saved = torch.load(checkpoint, map_location='cpu', weights_only=False)
         if saved['encoding'] != ENCODING:
-            raise RuntimeError('Stage 4 encoding mismatch')
+            raise RuntimeError('Checkpoint encoding mismatch for ' + variant)
         cfg = json.loads(json.dumps(saved['config']))
         device = 'cpu'
         cfg['resources'].update(job_memory_gib=4, cpu_hard_cap_percent=25, cpu_affinity_fraction=.25, torch_threads=2)
@@ -188,20 +197,25 @@ def run(settings, out):
             raise RuntimeError('Three distinct team compositions are required')
         team = teams[0]
         session['teams'] = [{'id': t['id'], 'title': t['title'], 'family': t['family'], 'paste': t['paste']} for t in teams]
-        session['model_variant'] = 'Frozen Stage 4 + mechanics/beliefs v5 correction (experimental, no weight updates)'
+        session['model_variant'] = ('Frozen Stage 5 Final' if stage5 else
+                                    'Frozen Stage 4 + mechanics/beliefs v5 correction (experimental, no weight updates)')
         job = apply_limits(cfg['resources'])
         torch.set_num_threads(2)
         torch.set_num_interop_threads(1)
         monitor = ResourceMonitor(cfg['resources'], ROOT)
         monitor.start()
-        model = Policy4(cfg['model']).to(device).eval()
+        model = model_class(cfg['model']).to(device).eval()
         model.load_state_dict(saved['policy'])
         model.requires_grad_(False)
         parameters = Evaluator.model_digest(model)
+        sources = ['vgc_pipeline/ladder_v5.py', 'vgc_pipeline/live_reporting4.py', 'tools/live_v5.cjs',
+                   'tools/mechanics_v5.cjs', 'tools/tactics_v5.cjs', 'tools/beliefs_v5.cjs']
+        if stage5:
+            sources.append('tools/live_stage5_features.cjs')
         manifest = {'settings': settings, 'encoding': ENCODING, 'checkpoint_decisions': saved['decisions'],
                     'checkpoint_learner_decisions': saved['learner_decisions'], 'teams': session['teams'],
                     'team_sha256': [digest(p) for p in team_paths],
-                    'sources': {p: digest(ROOT / p) for p in ['vgc_pipeline/ladder_v5.py', 'vgc_pipeline/live_reporting4.py', 'tools/live_v5.cjs', 'tools/mechanics_v5.cjs', 'tools/tactics_v5.cjs', 'tools/beliefs_v5.cjs']},
+                    'sources': {p: digest(ROOT / p) for p in sources},
                     'guardrails': cfg['resources'], 'windows_limits': job.verified,
                     'usage_priors_sha256': digest(ROOT / settings['usage_priors_path']),
                     'inference_device': device, 'gpu_compute': False, 'connection': 'Local Python and Node; direct Showdown HTTPS/WebSocket'}
@@ -221,7 +235,8 @@ def run(settings, out):
         env.pop('SHOWDOWN_PASSWORD', None)
         status('connecting')
         bridge.send({'type': 'connect', 'username': settings['username'], 
-                     'mode': 'stage5-ladder-window', 'deadlineUnix': deadline, 'challengeLimit': 100000})
+                     'mode': 'stage5-ladder-window', 'deadlineUnix': deadline, 'challengeLimit': 100000,
+                     'policyStage': 5 if stage5 else 4})
         wait_for('logged_in', 40)
         bridge.send({'type': 'query_account'})
         account = wait_for('account_state', 15)
@@ -247,6 +262,7 @@ def run(settings, out):
             status('searching')
             acceptance_deadline = time.monotonic() + settings['search_timeout_seconds']
             hidden = torch.zeros(1, model.hidden, device=device)
+            previous_hidden = None
             torch.manual_seed(settings['seed'] + len(session['games']))
             requests = turn = 0
             progress.update(turn=0, requests=0)
@@ -283,13 +299,15 @@ def run(settings, out):
                         f.write(msg['line'] + '\n')
                 elif kind == 'choice_unavailable':
                     entry['unavailable_choices'] = entry.get('unavailable_choices', 0) + 1
+                    if stage5 and previous_hidden is not None:
+                        hidden = previous_hidden
                 elif kind == 'request':
                     if msg['room'] != active:
                         raise RuntimeError('Unexpected live request room')
                     if monitor.reason:
                         raise RuntimeError('Resource guard during timed battle: ' + monitor.reason)
                     if len(msg['observation']) != cfg['model']['observation_dim'] or any(len(a) != cfg['model']['action_dim'] for a in msg['actions']):
-                        raise RuntimeError('Live Stage 4 feature dimension mismatch')
+                        raise RuntimeError('Live feature dimension mismatch for ' + variant)
                     requests += 1
                     turn = max(turn, msg['turn'])
                     progress.update(turn=turn, requests=requests)
@@ -303,13 +321,17 @@ def run(settings, out):
                         previous_hidden=hidden.clone()
                         dist, value, hidden = model.forward_batch(obs, actions, hidden, mask, classes)
                         base_probabilities=dist.probs[0].tolist()
-                        behavior=corrected_probabilities(base_probabilities,msg['tactical'],msg['tactical_corrected'],settings['correction_weight'])
-                        adjusted=torch.distributions.Categorical(probs=torch.tensor(behavior))
-                        index = int(adjusted.sample().item())
+                        if stage5:
+                            behavior = base_probabilities
+                            index = int(dist.sample().item())
+                        else:
+                            behavior = corrected_probabilities(base_probabilities, msg['tactical'],
+                                                               msg['tactical_corrected'], settings['correction_weight'])
+                            index = int(torch.distributions.Categorical(probs=torch.tensor(behavior)).sample().item())
                         probability = float(dist.probs[0, index].item())
                     bridge.send({'type': 'choose', 'room': active, 'id': msg['id'], 'index': index})
                     with gzip.open(out / (active+'-trajectories.jsonl.gz'),'at',encoding='utf-8') as trace:
-                        trace.write(json.dumps({'request':msg,'previous_hidden':previous_hidden[0].tolist(),'value':float(value.item()),'selected_index':index,'base_probabilities':base_probabilities,'behavior_probabilities':behavior,'checkpoint_sha256':settings['checkpoint_sha256'],'variant':'frozen-v4-plus-mechanics-beliefs-v5'})+'\n')
+                        trace.write(json.dumps({'request':msg,'previous_hidden':previous_hidden[0].tolist(),'value':float(value.item()),'selected_index':index,'base_probabilities':base_probabilities,'behavior_probabilities':behavior,'checkpoint_sha256':settings['checkpoint_sha256'],'variant':variant})+'\n')
                     with (out / (active + '-decisions.jsonl')).open('a', encoding='utf-8') as f:
                         f.write(json.dumps({'id': msg['id'], 'turn': msg['turn'], 'phase': msg['phase'],
                                             'choice': msg['choices'][index], 'policy_probability': probability,

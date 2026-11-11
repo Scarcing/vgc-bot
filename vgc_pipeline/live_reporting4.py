@@ -35,7 +35,8 @@ def write_report(out, session, status=None, now=None):
     now = time.time() if now is None else now
     status = observed_status(out, now) if status is None else status
     settings = session['settings']
-    lines = ['# Stage 4 live evaluation', '',
+    stage = 'Stage 5 Final' if settings.get('policy_stage') == 5 else 'Stage 4'
+    lines = [f'# {stage} live evaluation', '',
              f"**Session state: {status.get('state', 'unknown')}**",
              f"Last trainer heartbeat: {timestamp(status.get('last_runner_heartbeat_unix', status.get('updated_at_unix')))}.",
              f'Report generated: {timestamp(now)}.', '']
@@ -48,7 +49,8 @@ def write_report(out, session, status=None, now=None):
         lines += [f'[Current / last recorded battle](https://play.pokemonshowdown.com/{room}). '
                   f"Last recorded turn: {status.get('turn', 'unavailable')}.", '']
     multi = bool(session.get('teams'))
-    team_note = 'Frozen final Stage 4 policy; three distinct curated teams with full stat-point spreads.' if multi else 'Frozen final Stage 4 policy; published Riopaser MC463 team with full stat-point spreads.'
+    team_note = (f'Frozen {stage} policy with three distinct curated teams and full stat-point spreads.' if multi else
+                 f'Frozen {stage} policy with the published Riopaser MC463 team and full stat-point spreads.')
     lines += [team_note,
               'One battle at a time. Every preview, move and replacement waits a random 5–15 seconds from the request.',
               f"Timer requested after three seconds unless already on. Authorized cutoff: {settings['deadline_local']}.",
