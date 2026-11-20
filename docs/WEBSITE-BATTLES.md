@@ -58,3 +58,10 @@ counters decrease at the simulator’s public upkeep event and reset on renewal.
 The lobby also accepts pasted team text or a strict HTTPS pokepast.es URL. Remote
 imports have an eight-second timeout, a 100 KB response limit, no redirects and
 a maximum of two concurrent imports. All imports pass the pinned format validator.
+
+The six-Pokémon roster uses two rows of pixel icons. Own selection comes from
+the own-player request; opponent selection markers use public switch/replace
+events only, with extra caution around unrevealed Illusion users. Snowscape is
+recognised as five-turn snow (or eight with Icy Rock). Log percentages use active
+position HP baselines including Pain Split and position swaps; these calculations
+are presentation only and do not change simulator damage or policy actions.

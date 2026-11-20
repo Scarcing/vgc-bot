@@ -29,15 +29,40 @@ class EffectTimers {
     const own=actor?.startsWith('p1'),mon=own?ownTeam.find(mon=>mon.ident.replace(/^p1: /,'')===actor.replace(/^p1[ab]: /,'')):null;
     const item=mon?effectId(mon.item):null;
     let min=null,max=null;
-    const rock={raindance:'damprock',sunnyday:'heatrock',sandstorm:'smoothrock',snow:'icyrock',hail:'icyrock'}[id];
+    const rock={raindance:'damprock',sunnyday:'heatrock',sandstorm:'smoothrock',snow:'icyrock',snowscape:'icyrock',hail:'icyrock'}[id];
     if(rock||/terrain$/.test(id)||['reflect','lightscreen','auroraveil'].includes(id)){
       const extender=rock||(/terrain$/.test(id)?'terrainextender':'lightclay');
       min=item===null?5:item===extender?8:5;max=item===null?8:min;
     }else{const duration={trickroom:5,magicroom:5,wonderroom:5,gravity:5,mudsport:5,watersport:5,fairylock:2,tailwind:4,safeguard:5,mist:5,luckychant:5,seaoffire:4,swamp:4,rainbow:4}[id];if(duration)min=max=duration;}
-    const label=({raindance:'Rain',sunnyday:'Sun',primordialsea:'Heavy rain',desolateland:'Harsh sun',deltastream:'Strong winds'}[id]||value.replace(/^move: /,''))+(side?(p[2].startsWith('p1')?' · Your side':' · Opponent'): '');
+    const label=({raindance:'Rain',sunnyday:'Sun',snowscape:'Snow',primordialsea:'Heavy rain',desolateland:'Harsh sun',deltastream:'Strong winds'}[id]||value.replace(/^move: /,''))+(side?(p[2].startsWith('p1')?' · Your side':' · Opponent'): '');
     this.active.set(key,{label,min,max,abilityBound:['primordialsea','desolateland','deltastream'].includes(id)});
   }
   view(){return [...this.active.values()].map(timer=>({...timer}));}
+}
+const rosterSpecies=details=>{const name=String(details||'').split(',')[0],p=dex.species.get(name);return p.exists?p.baseSpecies:name;};
+class PublicRoster {
+  constructor(){this.p1=[];this.p2=[];this.appearances=[];this.slots={};}
+  ownRequest(raw){
+    if(raw.teamPreview)this.p1=raw.side.pokemon.map((mon,i)=>({details:mon.details,base:rosterSpecies(mon.details),selected:null,fainted:false,ownIndex:i}));
+    else for(const mon of this.p1){const index=raw.side.pokemon.findIndex(p=>rosterSpecies(p.details)===mon.base),selected=raw.side.pokemon[index];mon.selected=Boolean(selected);mon.ownIndex=index;mon.fainted=Boolean(selected?.condition.includes('fnt'));}
+  }
+  event(line){
+    const p=line.split('|'),kind=p[1];
+    if(kind==='poke'&&p[2]==='p2')this.p2.push({details:p[3],base:rosterSpecies(p[3])});
+    if(!p[2]?.startsWith('p2'))return;
+    const slot=p[2].slice(0,3);
+    if(kind==='switch'||kind==='drag'){const mon={base:rosterSpecies(p[3]),fainted:false};this.appearances.push(mon);this.slots[slot]=mon;}
+    if(kind==='replace'&&this.slots[slot])this.slots[slot].base=rosterSpecies(p[3]);
+    if(kind==='faint'&&this.slots[slot])this.slots[slot].fainted=true;
+    if(kind==='swap'){const other='p2'+(+p[3]===0?'a':'b');[this.slots[slot],this.slots[other]]=[this.slots[other],this.slots[slot]];}
+  }
+  view(){
+    const seen=new Set(this.appearances.map(mon=>mon.base));
+    // An unrevealed Illusion user can still be disguised as a fifth preview species.
+    const ambiguous=this.p2.some(mon=>/^(Zoroark|Zorua)/.test(mon.base)&&!seen.has(mon.base));
+    const complete=seen.size===4&&!ambiguous;
+    return {p1:this.p1.map(({details,selected,fainted,ownIndex})=>({details,selected,fainted,ownIndex})),p2:this.p2.map(mon=>({details:mon.details,selected:seen.has(mon.base)?true:complete?false:null,fainted:this.appearances.some(p=>p.base===mon.base&&p.fainted)}))};
+  }
 }
 async function importTeamInput(input,fetcher=fetch){
   if(typeof input!=='string'||!input.trim()||input.length>20000)throw Error('Enter a Poképaste link or a team under 20,000 characters.');
@@ -65,6 +90,7 @@ class Battle {
     this.state='playing';this.log=[];this.preview={p1:[],p2:[]};this.board={preview:[],facts:[]};this.field={p1:[],p2:[]};this.turn=0;this.serial=0;this.request=null;this.botView=features.createView();this.botPending=null;this.infer=infer;this.onEnd=onEnd;this.touched=Date.now();this.started=Date.now();this.lastAction=Date.now();
     this.stream=new BattleStream();this.channels=getPlayerStreams(this.stream);
     this.effectTimers=new EffectTimers();
+    this.roster=new PublicRoster();
     for(const seat of ['p1','p2'])this.consume(seat).catch(()=>this.finish('Battle stopped. Please start a new battle.'));
     for(const seat of ['omniscient','spectator','p3','p4'])(async()=>{for await(const _ of this.channels[seat]){}})().catch(()=>{});
     this.channels.omniscient.write(`>start ${JSON.stringify({formatid:FORMAT})}\n>player p1 ${JSON.stringify({name:'You',team})}\n>player p2 ${JSON.stringify({name:'Tinkaton',team:opponent.packed})}`);
@@ -76,6 +102,7 @@ class Battle {
         const raw=JSON.parse(line.slice(9));
         if(raw.wait){if(seat==='p1')this.request=null;continue;}
         if(seat==='p1'){
+          this.roster.ownRequest(raw);
           this.ownTeam=raw.side.pokemon.map(mon=>({...ownInfo(mon),maxhp:Number(mon.condition.split(' ')[0].split('/')[1])||this.ownTeam?.find(old=>old.ident===mon.ident)?.maxhp||0}));
           const choices=enumerate(raw,this.board);this.lastAction=Date.now();
           this.request={id:++this.serial,raw,choices};
@@ -101,6 +128,7 @@ class Battle {
     }
   }
   publicEvent(line){
+    (this.roster??=new PublicRoster()).event(line);
     (this.effectTimers??=new EffectTimers()).event(line,this.ownTeam);
     const p=line.split('|'),kind=p[1],side=p[2]?.slice(0,2),slot=p[2]?.[2]==='b'?1:0;
     if(kind==='poke'&&this.preview[p[2]])this.preview[p[2]].push(p[3]);
@@ -121,6 +149,7 @@ class Battle {
       if(kind==='-start'){mon.volatiles??=[];if(!mon.volatiles.includes(p[3]))mon.volatiles.push(p[3]);}
       if(kind==='-end')mon.volatiles=mon.volatiles?.filter(v=>v!==p[3]);
     }
+    if(kind==='-sethp')for(let i=2;i+1<p.length;i+=2){const target=p[i],targetSide=target.slice(0,2),targetSlot=target[2]==='b'?1:0,affected=this.field[targetSide]?.[targetSlot];if(affected)affected.condition=p[i+1];if(targetSide==='p1'){const own=this.ownTeam?.find(m=>m.ident.replace(/^p1: /,'')===target.replace(/^p1[ab]: /,''));if(own)own.condition=p[i+1];}}
     if(side==='p1'&&this.ownTeam){const own=this.ownTeam.find(m=>m.ident.replace(/^p1: /,'')===p[2]?.replace(/^p1[ab]: /,''));if(own&&['-damage','-heal','-sethp','switch','drag','faint'].includes(kind))own.condition=kind==='faint'?'0 fnt':p[['switch','drag'].includes(kind)?4:3];}
     if(kind==='-weather')this.weather=p[2]==='none'?'':p[2];
     if(kind==='-fieldstart'){this.effects??=[];if(!this.effects.includes(p[2]))this.effects.push(p[2]);}
@@ -135,7 +164,7 @@ class Battle {
   }
   botChoice(msg){if(this.state!=='playing'||this.botPending?.id!==msg.id)return;const choice=this.botPending.choices[msg.index];if(!choice)return this.finish('Battle stopped.');this.botPending=null;this.channels.p2.write(choice);}
   finish(result){if(this.state!=='playing')return;this.state='finished';this.result=result;this.request=null;this.botPending=null;this.stream.writeEnd();this.onEnd();}
-  view(){return {state:this.state,result:this.result,turn:this.turn,preview:this.preview,field:this.field,weather:this.weather,terrain:this.terrain,effects:this.effects||[],effectTimers:this.effectTimers?.view()||[],ownTeam:this.ownTeam||[],log:this.log.slice(-600),request:this.request,error:this.error,remainingSeconds:Math.max(0,180-Math.floor((Date.now()-this.lastAction)/1000))};}
+  view(){return {state:this.state,result:this.result,turn:this.turn,preview:this.preview,roster:this.roster?.view(),field:this.field,weather:this.weather,terrain:this.terrain,effects:this.effects||[],effectTimers:this.effectTimers?.view()||[],ownTeam:this.ownTeam||[],log:this.log.slice(-600),request:this.request,error:this.error,remainingSeconds:Math.max(0,180-Math.floor((Date.now()-this.lastAction)/1000))};}
 }
 
 function resourceAvailable(){
@@ -218,4 +247,4 @@ async function main(){
   process.on('SIGTERM',()=>{worker.kill();process.exit(0);});
 }
 if(require.main===module)main().catch(()=>process.exit(1));
-module.exports={Battle,createService,resourceAvailable,EffectTimers,importTeamInput};
+module.exports={Battle,createService,resourceAvailable,EffectTimers,importTeamInput,PublicRoster};

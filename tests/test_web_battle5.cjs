@@ -1,10 +1,19 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),{spawn}=require('node:child_process'),readline=require('node:readline');
-const {createService,Battle,EffectTimers,importTeamInput}=require('../tools/web_battle5.cjs');
+const {createService,Battle,EffectTimers,importTeamInput,PublicRoster}=require('../tools/web_battle5.cjs');
 const features=require('../tools/live_stage5_features.cjs');
 const {Teams}=require('../vendor/pokemon-showdown/dist/sim');
 const teams=JSON.parse(fs.readFileSync('artifacts/serving-stage5/teams.json'));
 async function main(){
+  const snow=new EffectTimers();snow.event('|move|p1a: Pelipper|Snowscape');snow.event('|-weather|Snowscape',[{ident:'p1: Pelipper',item:'Sitrus Berry'}]);assert.equal(snow.view()[0].max,5);snow.event('|upkeep');assert.equal(snow.view()[0].min,4);
+  snow.event('|-weather|Snowscape|[from] ability: Snow Warning|[of] p1a: Abomasnow',[{ident:'p1: Abomasnow',item:'Icy Rock'}]);assert.equal(snow.view()[0].max,8);
+  const roster=new PublicRoster(),names=['Incineroar','Rillaboom','Pelipper','Archaludon','Golisopod','Gholdengo'];
+  for(const n of names)roster.event('|poke|p2|'+n+', L50');
+  roster.ownRequest({teamPreview:true,side:{pokemon:names.map(n=>({details:n+', L50'}))}});
+  roster.ownRequest({side:{pokemon:names.slice(0,4).map(n=>({details:n+', L50',condition:'100/100'}))}});assert.equal(roster.view().p1.filter(p=>p.selected===false).length,2);
+  for(const n of names.slice(0,3))roster.event('|switch|p2a: '+n+'|'+n+', L50|100/100');assert.equal(roster.view().p2.filter(p=>p.selected===false).length,0);
+  roster.event('|switch|p2a: Archaludon|Archaludon, L50|100/100');assert.equal(roster.view().p2.filter(p=>p.selected===false).length,2);
+  const illusion=new PublicRoster();for(const n of ['Zoroark',...names.slice(0,5)])illusion.event('|poke|p2|'+n+', L50');for(const n of names.slice(0,4))illusion.event('|switch|p2a: '+n+'|'+n+', L50|100/100');assert.equal(illusion.view().p2.filter(p=>p.selected===false).length,0);illusion.event('|replace|p2a: Zoroark|Zoroark, L50');assert.equal(illusion.view().p2.filter(p=>p.selected===false).length,2);
   const timers=new EffectTimers(),own=[{ident:'p1: Pelipper',item:'Sitrus Berry'},{ident:'p1: Rillaboom',item:'Terrain Extender'}];
   timers.event('|-weather|RainDance|[from] ability: Drizzle|[of] p1a: Pelipper',own);assert.equal(timers.view()[0].max,5);
   timers.event('|upkeep');assert.equal(timers.view()[0].min,4);
@@ -25,6 +34,7 @@ async function main(){
   assert.equal(fetches,1);await assert.rejects(()=>importTeamInput('not a team'),/six/);
   await assert.rejects(()=>importTeamInput('https://pokepast.es/1234567890abcdef',async()=>new Response('x'.repeat(100001))),/Could not read/);
   const fixture=Object.assign(Object.create(Battle.prototype),{log:[],preview:{p1:[],p2:[]},field:{p1:[],p2:[]},state:'playing',lastAction:Date.now()});
+  fixture.publicEvent('|switch|p1a: Mimikyu|Mimikyu, L50|100/200');fixture.publicEvent('|switch|p2a: Incineroar|Incineroar, L50|100/100');fixture.publicEvent('|-sethp|p1a: Mimikyu|86/200|p2a: Incineroar|43/100');assert.equal(fixture.field.p2[0].condition,'43/100');assert.equal(fixture.field.p1[0].condition,'86/200');fixture.log=[];
   fixture.publicEvent('|-fieldstart|move: Grassy Terrain');fixture.publicEvent('|-fieldstart|move: Trick Room');fixture.publicEvent('|-fieldend|move: Trick Room');
   assert.equal(fixture.terrain,'move: Grassy Terrain');assert.deepEqual(fixture.effects,['move: Grassy Terrain']);
   for(let n=1;n<=700;n++)fixture.publicEvent('|turn|'+n);
