@@ -13,8 +13,10 @@ browser. Only the bot's p2 request and p2-channel history reach its feature enco
 The omniscient and spectator streams are drained and discarded. Neither the bot's
 packed team, team ID, hidden sets nor private request is exposed to the browser.
 `vgc_pipeline/web_policy5.py` loads the exported frozen Stage 5 Final checkpoint,
-verifies bundle hashes, performs CPU inference and keeps recurrent memory for the
-current battle. Every battle randomly draws from the 472 unique training teams.
+verifies bundle hashes and performs CPU inference using one shared model. Each
+active battle has its own recurrent memory, addressed by a server-generated ID;
+replies are routed only to that battle's pending request. State is released when
+the battle ends. Every battle randomly draws from the 472 unique training teams.
 There are no updates to weights or training datasets.
 
 Battles are CTS, best of one, bring four from six, with ordered leads. A legal
@@ -26,7 +28,9 @@ minutes; total battle duration is limited to 45 minutes.
 
 ## Priority for primary website work
 
-- One active simulator and one CPU inference worker; at most four queued teams.
+- A website-wide maximum of four active simulators sharing one CPU inference
+  worker; at most four additional queued teams. Each browser session can hold
+  one battle or queue entry. Queued battles start in order as slots become free.
 - `tinkaton-battle.slice` caps the whole process tree at 50% of one CPU and 900 MB
   RAM, throttles memory above 700 MB, and forbids swap. On the current 2-vCPU,
   3.7-GB host this leaves at least 1.5 CPUs and roughly 2.8 GB outside the battle
@@ -93,12 +97,14 @@ so the reserved half-core supports roughly 2.5–3.6 bot decisions per second un
 sustained load. RAM growth is small when the model is shared; loading a separate
 model for every match would duplicate roughly 300–350 MiB per worker.
 
-Four concurrent battles is a conservative candidate for a future implementation;
+Four concurrent battles is now the enforced production maximum;
 eight completed this short burst test but is not a proven sustained capacity.
 These samples cover early turns, not full-length battles, long-lived logs or
 peak primary refresh load. More simultaneous users increase inference queue
-latency even before memory limits are reached. Production remains at **one
-active battle and four queued**. Increasing it requires per-battle policy state
-and request routing in the production worker, plus full-battle load validation;
-raising only the active-battle limit would mix recurrent state. The primary-site
-resource reservations and admission checks should remain in place.
+latency even before memory limits are reached. Production allows **four active
+battles and four queued**, with per-battle policy state and request routing.
+`tests/test_web_concurrency5.cjs` exercises four simultaneous complete matches,
+the global cap, queue promotion, late replies, cleanup and worker failure.
+`tests/test_web_policy5.py` verifies that interleaved matches retain separate
+recurrent memory and replacement matches start with fresh memory. The primary-site
+resource reservations and admission checks remain in place.

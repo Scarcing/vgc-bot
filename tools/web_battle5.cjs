@@ -6,6 +6,7 @@ const features=require('./live_stage5_features.cjs');
 const {normalizeRequest,FORMAT}=require('./serve_stage5.cjs');
 const {enumerate,updateBoard}=require('./stage5_bridge.cjs');
 const dex=Dex.mod('champions'),text=dex.loadTextData();
+const MAX_ACTIVE_BATTLES=4,MAX_QUEUED_BATTLES=4;
 function moveInfo(id){const m=dex.moves.get(id);return {id:m.id,name:m.name,type:m.type,category:m.category,power:m.basePower,accuracy:m.accuracy,pp:m.pp,priority:m.priority,description:m.desc||text.Moves[m.id]?.desc||text.Moves[m.id]?.shortDesc||''};}
 function ownInfo(mon){const p=dex.species.get(mon.details.split(',')[0]),ability=dex.abilities.get(mon.ability||mon.baseAbility),item=dex.items.get(mon.item);return {...mon,types:p.types,ability:ability.name,abilityDescription:text.Abilities[ability.id]?.desc||text.Abilities[ability.id]?.shortDesc||'',item:item.name,itemDescription:text.Items[item.id]?.desc||text.Items[item.id]?.shortDesc||'',moves:mon.moves.map(moveInfo)};}
 const effectId=value=>String(value||'').replace(/^move: /,'').toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -171,22 +172,28 @@ function resourceAvailable(){
   try{const available=Number(fs.readFileSync('/proc/meminfo','utf8').match(/MemAvailable:\s+(\d+)/)[1]);return available>=1536*1024;}catch{return process.platform!=='linux';}
 }
 function createService({teams,infer,ready=()=>true,resources=resourceAvailable,primaryBusy=()=>false}={}){
-  const sessions=new Map();let active=null;const validator=new TeamValidator(FORMAT);
+  const sessions=new Map(),active=new Map();let failed=false;const validator=new TeamValidator(FORMAT);
   function pump(){
-    if(active||!ready()||!resources()||primaryBusy())return;
-    const entry=[...sessions.values()].find(s=>s.state==='queued');if(!entry)return;
-    active=entry;entry.state='playing';infer({type:'reset'});
-    entry.battle=new Battle(entry.team,teams[randomInt(teams.length)],infer,()=>{entry.state='finished';entry.finished=Date.now();active=null;setTimeout(pump,1000).unref();});entry.team=null;
+    while(!failed&&active.size<MAX_ACTIVE_BATTLES&&ready()&&resources()&&!primaryBusy()){
+      const entry=[...sessions.values()].find(s=>s.state==='queued');if(!entry)return;
+      const battleId=randomUUID();active.set(battleId,entry);entry.state='playing';infer({type:'start',battle:battleId});
+      entry.battle=new Battle(entry.team,teams[randomInt(teams.length)],msg=>infer({...msg,battle:battleId}),()=>{
+        entry.state='finished';entry.finished=Date.now();active.delete(battleId);
+        if(!failed)infer({type:'release',battle:battleId});
+        setTimeout(pump,1000).unref();
+      });entry.team=null;
+    }
   }
   function status(owner){
-    const s=sessions.get(owner);if(!s)return {state:'idle',available:ready()&&resources()&&!primaryBusy(),queued:[...sessions.values()].filter(s=>s.state==='queued').length};
+    const s=sessions.get(owner);if(!s)return {state:'idle',available:!failed&&ready()&&resources()&&!primaryBusy(),queued:[...sessions.values()].filter(s=>s.state==='queued').length};
     s.touched=Date.now();if(s.battle){s.battle.touched=Date.now();return s.battle.view();}
     return {state:s.state,position:[...sessions.values()].filter(x=>x.state==='queued').indexOf(s)+1,paused:!resources()||primaryBusy()};
   }
   function create(owner,paste){
-    if(!ready())throw Object.assign(Error('Tinkaton is warming up. Try again shortly.'),{status:503});
+    if(failed||!ready())throw Object.assign(Error('Tinkaton is warming up. Try again shortly.'),{status:503});
     if(sessions.get(owner)&&sessions.get(owner).state!=='finished')throw Error('You already have a battle or queue entry.');
-    if([...sessions.values()].filter(s=>s.state!=='finished').length>=5)throw Object.assign(Error('The battle queue is full. Please try again later.'),{status:429});
+    pump();
+    if([...sessions.values()].filter(s=>s.state==='queued').length>=MAX_QUEUED_BATTLES)throw Object.assign(Error('The battle queue is full. Please try again later.'),{status:429});
     if(typeof paste!=='string'||paste.length>20000)throw Error('Choose a saved team under 20,000 characters.');
     const team=Teams.import(paste);if(!team||team.length!==6)throw Error('Choose a complete team of six Pokémon.');
     const problems=validator.validateTeam(team);if(problems)throw Error(problems.join(' '));
@@ -204,7 +211,7 @@ function createService({teams,infer,ready=()=>true,resources=resourceAvailable,p
     }
     pump();
   }
-  return {status,create,cancel,tick,download:owner=>{const battle=sessions.get(owner)?.battle;if(battle?.state!=='finished')throw Error('Finish the battle before downloading its log.');return {log:battle.log,result:battle.result};},choose:(owner,id,index)=>{const battle=sessions.get(owner)?.battle;if(!battle)throw Error('No active battle.');battle.choose(id,index);},botChoice:msg=>active?.battle?.botChoice(msg),fail:()=>active?.battle?.finish('Tinkaton disconnected. Please start a new battle.')};
+  return {status,create,cancel,tick,download:owner=>{const battle=sessions.get(owner)?.battle;if(battle?.state!=='finished')throw Error('Finish the battle before downloading its log.');return {log:battle.log,result:battle.result};},choose:(owner,id,index)=>{const battle=sessions.get(owner)?.battle;if(!battle)throw Error('No active battle.');battle.choose(id,index);},botChoice:msg=>active.get(msg.battle)?.battle?.botChoice(msg),fail:()=>{failed=true;for(const entry of [...active.values()])entry.battle?.finish('Tinkaton disconnected. Please start a new battle.');}};
 }
 
 async function main(){
@@ -215,6 +222,7 @@ async function main(){
   const service=createService({teams,infer,ready:()=>ready,primaryBusy:()=>busy});
   readline.createInterface({input:worker.stdout}).on('line',line=>{try{const msg=JSON.parse(line);if(msg.type==='ready'){ready=true;console.log('Stage 5 web policy ready');}else service.botChoice(msg);}catch{service.fail();process.exit(1);}});
   worker.on('exit',()=>{service.fail();process.exit(1);});worker.on('error',()=>process.exit(1));
+  worker.stdin.on('error',()=>{service.fail();process.exit(1);});
   // Refresh jobs have priority: do not admit battles while any one is running.
   const refresh=()=>execFile('/usr/bin/systemctl',['list-units','--state=activating,active','--type=service','--no-legend','--plain'],{timeout:3000},(error,stdout)=>{busy=Boolean(error)||/^\s*tinkatool-(?:daily|tournaments(?:-live)?|ladder)\.service\s/m.test(stdout||'');});
   if(process.platform==='linux'){refresh();setInterval(refresh,10000).unref();}

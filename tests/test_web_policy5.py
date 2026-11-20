@@ -1,0 +1,50 @@
+import unittest
+import torch
+from vgc_pipeline.web_policy5 import BattlePolicies
+
+
+class RecordingModel:
+    hidden = 2
+
+    def __init__(self):
+        self.seen = []
+
+    def forward_batch(self, obs, actions, hidden, mask, classes):
+        self.seen.append(hidden.clone())
+        # Returning a changed state makes cross-battle leakage observable.
+        dist = torch.distributions.Categorical(logits=torch.zeros(1, 1))
+        return dist, None, hidden + obs[0, 0]
+
+
+class BattlePolicyTests(unittest.TestCase):
+    def test_interleaved_battles_keep_memory_and_response_routing_separate(self):
+        model = RecordingModel()
+        policies = BattlePolicies(model)
+        for battle in ['a', 'b', 'c', 'd']:
+            policies.handle({'type': 'start', 'battle': battle})
+        with self.assertRaisesRegex(ValueError, 'capacity'):
+            policies.handle({'type': 'start', 'battle': 'fifth'})
+
+        def choose(battle, amount):
+            return policies.handle({'battle': battle, 'id': battle + '-request',
+                                    'observation': [amount] + [0] * 3240,
+                                    'actions': [[0] * 532], 'action_classes': [0]})
+
+        for battle, amount in [('a', 1), ('b', 2), ('c', 3), ('d', 4), ('a', 5)]:
+            reply = choose(battle, amount)
+            self.assertEqual(reply['battle'], battle)
+            self.assertEqual(reply['id'], battle + '-request')
+        self.assertEqual([state[0, 0].item() for state in model.seen], [0, 0, 0, 0, 1])
+        self.assertEqual({k: v[0, 0].item() for k, v in policies.hidden.items()},
+                         {'a': 6, 'b': 2, 'c': 3, 'd': 4})
+        policies.handle({'type': 'release', 'battle': 'b'})
+        with self.assertRaisesRegex(ValueError, 'Unknown battle'):
+            choose('b', 10)
+        policies.handle({'type': 'start', 'battle': 'replacement'})
+        choose('replacement', 10)
+        self.assertEqual(model.seen[-1][0, 0].item(), 0)
+        self.assertEqual(policies.hidden['a'][0, 0].item(), 6)
+
+
+if __name__ == '__main__':
+    unittest.main()
