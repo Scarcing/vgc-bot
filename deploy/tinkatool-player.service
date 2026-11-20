@@ -1,0 +1,29 @@
+[Unit]
+Description=Tinkatool Stage 5 Final Showdown player
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=tinkatool
+Group=tinkatool
+WorkingDirectory=/opt/tinkatool-player/current
+EnvironmentFile=/etc/tinkatool-player.env
+Environment=NODE=/usr/local/bin/node
+Environment=PYTHONUNBUFFERED=1
+Environment=OMP_NUM_THREADS=2
+ExecStart=/opt/tinkatool-player/venv/bin/python -m vgc_pipeline.serve_stage5
+Restart=always
+RestartSec=30
+KillMode=control-group
+TimeoutStopSec=10
+MemoryMax=1200M
+CPUQuota=100%
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
