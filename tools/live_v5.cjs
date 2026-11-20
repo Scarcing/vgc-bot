@@ -16,6 +16,7 @@ const toID = x => String(x).toLowerCase().replace(/[^a-z0-9]/g, '');
 let socket, username, target, active = null, pending = null, counter = 0, requestSerial = 0, encodingV2 = false, challengeLimit = 100000, deadlineMs=0, deadlineTimer;
 const rooms = new Map();
 let stage5Features;
+let accountActivity = null, cancelling = false, recoverConnections = false;
 const send = (command, room='') => socket.send(room + '|' + command);
 
 function normalizeRequest(raw, seat) {
@@ -142,6 +143,14 @@ function globalMessage(lines) {
     if (line.startsWith('|challstr|')) authenticate(line.slice(10)).catch(e=>emit({type:'fatal',message:e.message}));
     else if (line.startsWith('|updateuser|')) {
       const p=line.split('|'); if(toID(p[2])===toID(username)&&p[3]==='1') emit({type:'logged_in',username});
+    } else if (line.startsWith('|updatesearch|')) {
+      const data = JSON.parse(line.slice('|updatesearch|'.length));
+      accountActivity = {type:'account_activity', searching:data.searching, games:Object.keys(data.games || {})};
+      if (cancelling && !accountActivity.searching?.length && !accountActivity.games.length) {
+        pending = null;
+        cancelling = false;
+      }
+      emit(accountActivity);
     } else if (line.startsWith('|updatechallenges|')) emit({type:'challenge_update',data:JSON.parse(line.slice(18))});
     else if (line.startsWith('|queryresponse|userdetails|')) {
       const data=JSON.parse(line.split('|').slice(3).join('|'));
@@ -166,14 +175,15 @@ function connect(msg) {
     emit({type:'deadline_reached'});socket.close();setTimeout(()=>process.exit(0),500);
   },deadlineMs-Date.now());
   encodingV2=msg.encoding==='structured-v2';
+  recoverConnections = Boolean(msg.recoverConnections);
   stage5Features = msg.policyStage === 5 ? require('./live_stage5_features.cjs') : undefined;
   challengeLimit=msg.challengeLimit ?? 3;
   if(!Number.isInteger(challengeLimit)||challengeLimit<1||challengeLimit>100000) throw new Error('Invalid bounded request allowance');
   if(msg.mode!=='stage5-ladder-window'||target)throw new Error('Invalid live session mode/target');
   socket=new WebSocket('wss://sim3.psim.us/showdown/websocket');
   socket.addEventListener('open',()=>emit({type:'connected'}));
-  socket.addEventListener('error',()=>emit({type:'fatal',message:'Showdown websocket connection failed'}));
-  socket.addEventListener('close',()=>emit({type:'disconnected'}));
+  socket.addEventListener('error',()=>emit({type:'socket_error',message:'Showdown WebSocket reported an error'}));
+  socket.addEventListener('close',event=>emit({type:'disconnected',code:event.code,reason:event.reason,clean:event.wasClean}));
   socket.addEventListener('message',e=>{
     try {
       const lines=String(e.data).split('\n');
@@ -185,15 +195,24 @@ function connect(msg) {
 function handleCommand(msg) {
       if(msg.type==='connect') connect(msg);
       else if(msg.type==='query_account') send(`/cmd userdetails ${username}`);
+      else if(msg.type==='query_activity') send('/cancelsearch');
       else if(msg.type==='validate_team') {const {TeamValidator,Teams}=require('../vendor/pokemon-showdown/dist/sim');const problems=new TeamValidator(FORMAT).validateTeam(Teams.unpack(msg.team));if(problems)throw Error('Illegal team: '+problems.join('; '));emit({type:'team_validated'});}
       else if(msg.type==='search') {
         if(Date.now()>=deadlineMs)throw new Error('Live deadline reached');
         if(active||pending||counter>=challengeLimit)throw new Error('Single-game/session limit reached');
+        if (recoverConnections && (!accountActivity || accountActivity.games.length || accountActivity.searching?.length !== 0)) {
+          throw new Error('Showdown has not confirmed that matchmaking is clear');
+        }
         counter++;pending={started:Date.now(),mode:msg.type};
         send(`/utm ${msg.team}`);
         send(`/search ${FORMAT}`);
         emit({type:msg.type+'_sent',attempt:counter});
       } else if(msg.type==='cancel') {
+        if (msg.confirmed) {
+          cancelling = true;
+          send('/cancelsearch');
+          return;
+        }
         if(pending?.mode==='challenge')send(`/cancelchallenge ${target}`);
         if(pending?.mode==='search')send(`/cancelsearch ${FORMAT}`);
         pending=null;emit({type:'cancel_sent'});

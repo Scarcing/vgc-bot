@@ -31,6 +31,12 @@ def main():
     runner = cfg.get('runner_module', 'vgc_pipeline.live_stage4')
     if runner not in {'vgc_pipeline.live_stage4', 'vgc_pipeline.challenge_batch4', 'vgc_pipeline.ladder_v5'}:
         raise ValueError('Unknown live runner module')
+    if cfg.get('recover_connections'):
+        import msvcrt
+        owner_lock = (out / 'owner.lock').open('a+b')
+        owner_lock.seek(0)
+        msvcrt.locking(owner_lock.fileno(), msvcrt.LK_NBLCK, 1)
+        atomic_json(out / 'status.json', {'state': 'starting', 'updated_at_unix': time.time()})
     child = subprocess.Popen([sys.executable, '-m', runner, 'run', '--config', args.config],
                              cwd=ROOT, creationflags=subprocess.CREATE_NO_WINDOW)
     started = time.time()
@@ -68,9 +74,15 @@ def main():
     status = latest_status(out / 'status.json')
     if (out / 'session.json').exists() and status.get('state') not in TERMINAL:
         finalize_interruption(out, verified_process_absent=True, exit_code=code,
-                              reason=reason or f'Live runner exited without a final status (exit code {code}); cause unconfirmed')
+                              reason=reason or f'Live runner exited without a final status (exit code {code}); cause unconfirmed',
+                              stop_control=not cfg.get('recover_connections'))
+    elif cfg.get('recover_connections') and status.get('state') not in TERMINAL:
+        atomic_json(out / 'status.json', {'state': 'interrupted', 'updated_at_unix': time.time(),
+                    'reason': reason or f'Live runner exited before creating a session (exit code {code})'})
     atomic_json(out / 'live-supervisor.json', {'state': 'exited', 'runner_exit_code': code,
                 'updated_at_unix': time.time(), 'deadline_unix': deadline, 'stop_reason': reason})
+    if cfg.get('recover_connections'):
+        owner_lock.close()
 
 
 if __name__ == '__main__':

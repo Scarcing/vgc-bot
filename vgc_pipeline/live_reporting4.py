@@ -10,7 +10,7 @@ from .storage import atomic_json, latest_status
 
 HK = timezone(timedelta(hours=8))
 TERMINAL = {'complete', 'window_complete', 'stopped', 'failed', 'blocked_external',
-            'interrupted', 'interrupted_window_expired'}
+            'interrupted', 'interrupted_window_expired', 'connection_interrupted', 'network_unavailable'}
 FINISHED = {'win', 'loss', 'draw'}
 
 
@@ -35,7 +35,9 @@ def write_report(out, session, status=None, now=None):
     now = time.time() if now is None else now
     status = observed_status(out, now) if status is None else status
     settings = session['settings']
-    stage = 'Stage 5 Final' if settings.get('policy_stage') == 5 else 'Stage 4'
+    learning = settings.get('ladder_adaptation')
+    stage = ('Stage 5 Ladder Adaptation' if learning else
+             'Stage 5 Final' if settings.get('policy_stage') == 5 else 'Stage 4')
     lines = [f'# {stage} live evaluation', '',
              f"**Session state: {status.get('state', 'unknown')}**",
              f"Last trainer heartbeat: {timestamp(status.get('last_runner_heartbeat_unix', status.get('updated_at_unix')))}.",
@@ -49,11 +51,12 @@ def write_report(out, session, status=None, now=None):
         lines += [f'[Current / last recorded battle](https://play.pokemonshowdown.com/{room}). '
                   f"Last recorded turn: {status.get('turn', 'unavailable')}.", '']
     multi = bool(session.get('teams'))
-    team_note = (f'Frozen {stage} policy with three distinct curated teams and full stat-point spreads.' if multi else
+    team_note = (f'{stage} policy with three distinct curated teams and full stat-point spreads.' if multi else
                  f'Frozen {stage} policy with the published Riopaser MC463 team and full stat-point spreads.')
     lines += [team_note,
               'One battle at a time. Every preview, move and replacement waits a random 5–15 seconds from the request.',
               f"Timer requested after three seconds unless already on. Authorized cutoff: {settings['deadline_local']}.",
+              'Updates run between battles on confirmed completed games.' if learning else
               'No online weight updates or automatic public replay uploads.', '']
     if multi:
         lines += ['| Team | Composition | Source |', '| --- | --- | --- |']
@@ -79,7 +82,7 @@ def write_report(out, session, status=None, now=None):
     (out / 'report.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
 
 
-def finalize_interruption(out, *, verified_process_absent, now=None, exit_code=None, reason=None):
+def finalize_interruption(out, *, verified_process_absent, now=None, exit_code=None, reason=None, stop_control=True):
     """Only an owning supervisor or a verified external process check may finalize a run."""
     if not verified_process_absent:
         raise ValueError('Process absence must be verified before modifying a session')
@@ -111,6 +114,7 @@ def finalize_interruption(out, *, verified_process_absent, now=None, exit_code=N
                   recovery_audit_directory=str(audit), verified_runner_absent=True)
     atomic_json(out / 'session.json', session)
     atomic_json(out / 'status.json', status)
-    atomic_json(out / 'control.json', {'action': 'stop', 'reason': reason})
+    if stop_control:
+        atomic_json(out / 'control.json', {'action': 'stop', 'reason': reason})
     write_report(out, session, status, now)
     return status

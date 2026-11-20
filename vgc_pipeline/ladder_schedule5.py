@@ -12,9 +12,11 @@ import sys
 import time
 
 from .storage import atomic_json, latest_status
+from .live_reporting4 import finalize_interruption
 
 ROOT = Path(__file__).resolve().parents[1]
 HK = timezone(timedelta(hours=8))
+RECOVERABLE = {'connection_interrupted', 'interrupted', 'network_unavailable'}
 
 
 def windows(start, deadline, play_seconds=7200, break_seconds=1800):
@@ -44,9 +46,12 @@ def run(config_path):
     msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
     plan_path = out / 'schedule.json'
     if plan_path.exists():
-        raise RuntimeError('Schedule already exists; inspect it before attempting recovery')
-    plan = {'settings': cfg, 'created_at': time.time(), 'windows': windows(time.time(), cfg['deadline_unix'])}
-    atomic_json(plan_path, plan)
+        plan = json.loads(plan_path.read_text())
+        if not cfg.get('recover_connections') or plan['settings'] != cfg:
+            raise RuntimeError('Existing schedule is incompatible with automatic recovery')
+    else:
+        plan = {'settings': cfg, 'created_at': time.time(), 'windows': windows(time.time(), cfg['deadline_unix'])}
+        atomic_json(plan_path, plan)
     awake = ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)
     if not awake:
         raise RuntimeError('Could not keep system awake for the authorized evaluation')
@@ -71,9 +76,11 @@ def run(config_path):
         last_report = time.monotonic()
         policy = ('Frozen Stage 5 Final' if cfg.get('policy_stage') == 5 else
                   'Frozen Stage 4 weights plus versioned mechanics/belief correction')
+        if cfg.get('ladder_adaptation'):
+            policy = 'Stage 5 ladder adaptation with CPU updates between battles'
         lines = ['# Rated ladder evaluation', '', f"**State: {state}** — updated {local_time(time.time())}",
                  f"Hard cutoff: **{cfg['deadline_local']}**. One battle at a time; random 5–15 second choices; timer after three seconds.",
-                 f'{policy}. CPU inference with frozen weights.',
+                 f'{policy}.',
                  'Ordinary Showdown ladder cannot exclude bot accounts. Known bot games are marked; other opponents remain unclassified.', '',
                  '| Block | Play window | State | Wins | Losses | Draws | Report |', '| --- | --- | --- | --- | --- | --- | --- |']
         all_games = []
@@ -95,11 +102,21 @@ def run(config_path):
             lines.append(f'| {label} | {counts[0]} | {counts[1]} | {counts[2]} |')
         lines += ['', 'The last ten minutes of each play window are reserved for finishing the active game; no new searches are started then.',
                   'Boundary forfeits, search timeouts and infrastructure interruptions are recorded separately from competitive results.']
+        if cfg.get('ladder_adaptation') and (out / 'learning.json').exists():
+            try:
+                learning = json.loads((out / 'learning.json').read_text())
+                lines += ['', f"Checkpoint trained on {learning['trained_games']} games and {learning['trained_decisions']} decisions.",
+                          '[Separate checkpoint](ladder-adapted.pt)']
+            except (OSError, ValueError):
+                pass
         (out / 'report.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
 
     try:
         publish('starting')
         for index, window in enumerate(plan['windows'], 1):
+            block = out / f'block-{index:02d}'
+            if time.time() >= window['end'] or latest_status(block / 'status.json')['state'] in ('complete', 'window_complete'):
+                continue
             while time.time() < window['start'] or control() == 'pause':
                 if control() == 'stop' or time.time() >= cfg['deadline_unix']:
                     publish('stopped')
@@ -108,32 +125,51 @@ def run(config_path):
                 time.sleep(1)
             if control() == 'stop' or time.time() >= cfg['deadline_unix']:
                 break
-            block = out / f'block-{index:02d}'
             block_cfg = {**cfg, 'run_directory': str(block.relative_to(ROOT)).replace('\\', '/'),
                          'session_kind': 'rated_ladder_block', 'runner_module': 'vgc_pipeline.ladder_v5',
                          'deadline_unix': window['end'], 'deadline_local': local_time(window['end']),
-                         'queue_until_unix': max(time.time(), window['end'] - 600)}
+                         'queue_until_unix': max(window['start'], window['end'] - 600)}
             block.mkdir(parents=True, exist_ok=True)
             atomic_json(block / 'config.json', block_cfg)
-            with (block / 'output.log').open('a', encoding='utf-8') as output, (block / 'error.log').open('a', encoding='utf-8') as error:
-                child = subprocess.Popen([sys.executable, '-m', 'vgc_pipeline.live_window4', '--config',
-                                          str((block / 'config.json').relative_to(ROOT))], cwd=ROOT,
-                                         stdout=output, stderr=error, creationflags=subprocess.CREATE_NO_WINDOW)
-                last_control = None
-                while child.poll() is None:
-                    action = control()
-                    if action != last_control:
-                        atomic_json(block / 'control.json', {'action': action})
-                        last_control = action
-                    block_status = latest_status(block / 'status.json')
-                    publish('playing_window', index, runner_status=block_status)
+            retries = 0
+            while time.time() < block_cfg['queue_until_unix']:
+                if control() == 'stop':
+                    break
+                if control() == 'pause':
+                    publish('paused', index)
                     time.sleep(1)
-                code = child.wait()
-                child = None
-            state = latest_status(block / 'status.json')['state']
-            if state not in ('complete', 'window_complete', 'stopped'):
-                publish('failed', index, reason=f'Block runner ended as {state}, supervisor exit {code}; inspect before restarting')
-                return
+                    continue
+                atomic_json(block / 'control.json', {'action': 'run'})
+                with (block / 'output.log').open('a', encoding='utf-8') as output, (block / 'error.log').open('a', encoding='utf-8') as error:
+                    child = subprocess.Popen([sys.executable, '-m', 'vgc_pipeline.live_window4', '--config',
+                                              str((block / 'config.json').relative_to(ROOT))], cwd=ROOT,
+                                             stdout=output, stderr=error, creationflags=subprocess.CREATE_NO_WINDOW)
+                    last_control = 'run'
+                    while child.poll() is None:
+                        action = control()
+                        if action != last_control:
+                            atomic_json(block / 'control.json', {'action': action})
+                            last_control = action
+                        block_status = latest_status(block / 'status.json')
+                        publish('playing_window', index, runner_status=block_status)
+                        time.sleep(1)
+                    code = child.wait()
+                    child = None
+                state = latest_status(block / 'status.json')
+                if state['state'] in ('complete', 'window_complete', 'stopped') or control() == 'stop':
+                    break
+                if not cfg.get('recover_connections') or state['state'] not in RECOVERABLE:
+                    publish('failed', index, reason=state.get('reason') or f"Block runner ended as {state['state']} (exit {code})")
+                    return
+                retries += 1
+                if retries >= 6:
+                    atomic_json(block / 'status.json', {**state, 'state': 'network_unavailable',
+                                'reason': 'Six recovery attempts failed during this block', 'updated_at_unix': time.time()})
+                    break
+                retry_at = min(block_cfg['queue_until_unix'], time.time() + min(60, 5 * 2 ** (retries - 1)))
+                while time.time() < retry_at and control() != 'stop':
+                    publish('recovering_connection', index, reason=state.get('reason'), retry_at_unix=retry_at)
+                    time.sleep(1)
             if control() == 'stop':
                 publish('stopped', index)
                 return

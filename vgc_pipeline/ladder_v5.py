@@ -24,8 +24,19 @@ FINISHED = {'win', 'loss', 'draw'}
 DEFAULT_CONFIG = 'configs/ladder-20261029.json'
 
 
+class ConnectionInterrupted(RuntimeError):
+    pass
+
+
 def records(session, mode):
     return [g for g in session['games'] if g['mode'] == mode and g['result'] in FINISHED]
+
+
+def check_battle_resources(reason):
+    # The system RAM reserve gates new searches. The Windows Job memory limit
+    # remains enforced while the active game finishes.
+    if reason and reason != 'system RAM reserve':
+        raise RuntimeError('Resource guard during timed battle: ' + reason)
 
 
 def corrected_probabilities(base, old, new, weight=2.0):
@@ -48,13 +59,16 @@ def run(settings, out):
     from .stage4 import ENCODING, packed3
 
     stage5 = settings.get('policy_stage', 4) == 5
+    learn = settings.get('ladder_adaptation')
     model_class = Policy4
     variant = 'frozen-v4-plus-mechanics-beliefs-v5'
     if stage5:
         from .model5 import Policy5
         from .stage5 import ENCODING
         model_class = Policy5
-        variant = 'frozen-stage5-final'
+        variant = 'stage5-ladder-adapted' if learn else 'frozen-stage5-final'
+    if learn and not stage5:
+        raise ValueError('Ladder adaptation requires a Stage 5 checkpoint')
 
     deadline = settings['deadline_unix']
     if time.time() >= deadline:
@@ -63,7 +77,7 @@ def run(settings, out):
         raise ValueError('Only one rated M-C battle at a time is supported')
     out.mkdir(parents=True, exist_ok=True)
     locks = []
-    bridge = monitor = job = None
+    bridge = monitor = job = learner = None
     awake = False
     stopped = False
     active = None
@@ -107,7 +121,8 @@ def run(settings, out):
                    'concurrency': 1, 'evaluated_games': len(records(session, 'search')), 'variant': variant,
                    'challenge_completed': len(records(session, 'challenge')),
                    'ladder_completed': len(records(session, 'search')),
-                   'room': active, 'weights_frozen': True, 'online_learning': False,
+                   'room': active, 'weights_frozen': not bool(learn), 'online_learning': bool(learn),
+                   'learning': learner.progress() if learner else None,
                    'choice_delay_seconds': [5, 15], 'timer_after_seconds': 3,
                    'resources': monitor.latest if monitor else {}, 'inference_device': 'cpu', **progress, **extra}
         try:
@@ -134,12 +149,21 @@ def run(settings, out):
                 status('playing' if active else 'waiting', action=control())
             return None
         kind = msg['type']
+        if kind == 'cancel_sent':
+            return msg
         if kind == 'deadline_reached':
             raise TimeoutError('Rated evaluation block deadline reached')
         if kind == 'service_blocked':
             raise ServiceBlocked(msg['message'])
-        if kind in ('fatal', 'eof', 'disconnected', 'battle_error'):
+        if kind in ('eof', 'disconnected'):
+            if kind == 'disconnected':
+                msg = {**msg, 'message': f"Showdown WebSocket closed ({msg.get('code') or 'unknown'}): {msg.get('reason') or 'no reason supplied'}"}
+            session.setdefault('connection_events', []).append({**msg, 'at': time.time()})
+            raise ConnectionInterrupted(msg.get('message', kind))
+        if kind in ('fatal', 'battle_error'):
             raise RuntimeError(msg.get('message', kind))
+        if kind == 'socket_error':
+            session.setdefault('connection_events', []).append({**msg, 'at': time.time()})
         if kind in ('notice', 'opponent_notice'):
             session.setdefault('notices', []).append({'at': time.time(), 'message': msg['message']})
             save()
@@ -161,7 +185,31 @@ def run(settings, out):
             msg = receive()
             if msg and msg['type'] == kind:
                 return msg
+        if kind in ('logged_in', 'account_state', 'account_activity'):
+            raise ConnectionInterrupted('Showdown did not confirm ' + kind)
         raise TimeoutError('Showdown did not confirm ' + kind)
+
+    def learn_between_games(flush=False):
+        if learner is None or control() != 'run' or monitor.reason:
+            return
+        for batch in learner.batches(check, flush):
+            if control() != 'run' or monitor.reason:
+                break
+            status('learning')
+            learner.fit(batch, check)
+        session['learning'] = learner.progress()
+
+    def wait_for_clear_matchmaking():
+        while time.time() < settings['queue_until_unix'] and control() == 'run':
+            bridge.send({'type': 'query_activity'})
+            activity = wait_for('account_activity', 15)
+            if not activity.get('games') and activity.get('searching') == []:
+                return True
+            until = time.monotonic() + 5
+            while time.monotonic() < until and control() == 'run':
+                status('waiting_for_previous_battle', server_games=activity.get('games'))
+                receive()
+        return False
 
     try:
         # User-scoped cross-session mutex also prevents two copies of this runner.
@@ -197,7 +245,7 @@ def run(settings, out):
             raise RuntimeError('Three distinct team compositions are required')
         team = teams[0]
         session['teams'] = [{'id': t['id'], 'title': t['title'], 'family': t['family'], 'paste': t['paste']} for t in teams]
-        session['model_variant'] = ('Frozen Stage 5 Final' if stage5 else
+        session['model_variant'] = ('Stage 5 ladder adaptation' if learn else 'Frozen Stage 5 Final' if stage5 else
                                     'Frozen Stage 4 + mechanics/beliefs v5 correction (experimental, no weight updates)')
         job = apply_limits(cfg['resources'])
         torch.set_num_threads(2)
@@ -212,6 +260,8 @@ def run(settings, out):
                    'tools/mechanics_v5.cjs', 'tools/tactics_v5.cjs', 'tools/beliefs_v5.cjs']
         if stage5:
             sources.append('tools/live_stage5_features.cjs')
+        if learn:
+            sources.append('vgc_pipeline/ladder_adaptation.py')
         manifest = {'settings': settings, 'encoding': ENCODING, 'checkpoint_decisions': saved['decisions'],
                     'checkpoint_learner_decisions': saved['learner_decisions'], 'teams': session['teams'],
                     'team_sha256': [digest(p) for p in team_paths],
@@ -223,6 +273,15 @@ def run(settings, out):
         if previous.exists() and json.loads(previous.read_text()) != manifest:
             raise RuntimeError('Live session manifest changed')
         atomic_json(previous, manifest)
+        if learn:
+            from .ladder_adaptation import LadderAdaptation
+
+            learner = LadderAdaptation(torch, model, settings, ROOT, out, ENCODING, saved['config'])
+            status('learning')
+            learn_between_games(flush=True)
+            learner.save()
+            save()
+        del saved
         for number, t in enumerate(teams, 1):
             (out / f'team-{number}-{t["id"]}.txt').write_text(t['export'] + '\n', encoding='utf-8')
         if not ctypes.windll.kernel32.SetThreadExecutionState(0x80000001):
@@ -236,7 +295,7 @@ def run(settings, out):
         status('connecting')
         bridge.send({'type': 'connect', 'username': settings['username'], 
                      'mode': 'stage5-ladder-window', 'deadlineUnix': deadline, 'challengeLimit': 100000,
-                     'policyStage': 5 if stage5 else 4})
+                     'policyStage': 5 if stage5 else 4, 'recoverConnections': bool(settings.get('recover_connections'))})
         wait_for('logged_in', 40)
         bridge.send({'type': 'query_account'})
         account = wait_for('account_state', 15)
@@ -255,30 +314,44 @@ def run(settings, out):
             team = teams[len(session['games']) % len(teams)]
             bridge.send({'type': 'validate_team', 'team': team['packed']})
             wait_for('team_validated', 15)
+            # An old battle can still be active on Showdown after reconnecting.
+            if settings.get('recover_connections') and not wait_for_clear_matchmaking():
+                continue
+            check()
+            if monitor.reason or control() == 'pause' or time.time() >= settings['queue_until_unix']:
+                continue
             entry = {'mode': mode, 'result': 'pending', 'requested_at': time.time(), 'team_id': team['id'], 'team_title': team['title']}
             session['games'].append(entry)
             save()
             bridge.send({'type': mode, 'team': team['packed']})
             status('searching')
-            acceptance_deadline = time.monotonic() + settings['search_timeout_seconds']
+            acceptance_deadline = time.monotonic() + min(settings['search_timeout_seconds'],
+                                                        max(0, settings['queue_until_unix'] - time.time()))
             hidden = torch.zeros(1, model.hidden, device=device)
             previous_hidden = None
             torch.manual_seed(settings['seed'] + len(session['games']))
             requests = turn = 0
             progress.update(turn=0, requests=0)
             while True:
-                if not active and time.monotonic() >= acceptance_deadline:
-                    bridge.send({'type': 'cancel'})
+                if not active and (time.monotonic() >= acceptance_deadline or control() == 'pause'):
+                    confirmed = bool(settings.get('recover_connections'))
+                    bridge.send({'type': 'cancel', 'confirmed': confirmed})
                     # Consume any battle that raced the cancellation before scheduling again.
                     raced = None
-                    until = time.monotonic() + 2
+                    until = time.monotonic() + (15 if confirmed else 2)
+                    cleared = not confirmed
                     while time.monotonic() < until:
                         msg = receive()
                         if msg and msg['type'] == 'battle_started':
                             raced = msg
                             break
+                        if confirmed and msg and msg['type'] == 'account_activity' and not msg.get('games') and msg.get('searching') == []:
+                            cleared = True
+                            break
                     if raced is None:
-                        entry.update(result='search_timeout', ended_at=time.time())
+                        if not cleared:
+                            raise ConnectionInterrupted('Showdown did not confirm the search was cancelled')
+                        entry.update(result='search_paused' if control() == 'pause' else 'search_timeout', ended_at=time.time())
                         break
                     msg = raced
                 else:
@@ -304,8 +377,10 @@ def run(settings, out):
                 elif kind == 'request':
                     if msg['room'] != active:
                         raise RuntimeError('Unexpected live request room')
-                    if monitor.reason:
-                        raise RuntimeError('Resource guard during timed battle: ' + monitor.reason)
+                    reason = monitor.reason
+                    check_battle_resources(reason)
+                    if reason == 'system RAM reserve':
+                        entry['requests_below_ram_reserve'] = entry.get('requests_below_ram_reserve', 0) + 1
                     if len(msg['observation']) != cfg['model']['observation_dim'] or any(len(a) != cfg['model']['action_dim'] for a in msg['actions']):
                         raise RuntimeError('Live feature dimension mismatch for ' + variant)
                     requests += 1
@@ -345,17 +420,20 @@ def run(settings, out):
                     active = None
                     break
             save()
+            if entry['result'] in FINISHED:
+                learn_between_games()
             status('between_games')
             print(json.dumps({'mode': mode, 'result': entry['result'], 'room': entry.get('room'),
                               'challenge_completed': len(records(session, 'challenge')), 'ladder_completed': len(records(session, 'search'))}), flush=True)
             cooldown_until = time.monotonic() + settings['between_games_seconds']
+        learn_between_games(flush=True)
         session['ended_at'] = time.time()
         session['end_reason'] = 'Rated block finished queuing; no active battle remains'
         save()
         status('complete', completed_games=len(records(session, 'search')))
         report()
     except BaseException as exc:
-        if bridge:
+        if bridge and not isinstance(exc, ConnectionInterrupted):
             try:
                 bridge.send({'type': 'cancel'})
                 if active:
@@ -371,7 +449,10 @@ def run(settings, out):
         session['ended_at'] = time.time()
         session['end_reason'] = reason
         save()
-        status('window_complete' if deadline_stop else 'stopped' if isinstance(exc, InterruptedError) else 'blocked_external' if isinstance(exc, ServiceBlocked) else 'failed', reason=reason)
+        state = ('window_complete' if deadline_stop else 'stopped' if isinstance(exc, InterruptedError) else
+                 'blocked_external' if isinstance(exc, ServiceBlocked) else
+                 'connection_interrupted' if isinstance(exc, (ConnectionInterrupted, BrokenPipeError)) else 'failed')
+        status(state, reason=reason)
         if not deadline_stop and not isinstance(exc, InterruptedError):
             raise
     finally:
@@ -381,7 +462,9 @@ def run(settings, out):
             monitor.close()
         if 'parameters' in locals():
             unchanged = digest(checkpoint) == settings['checkpoint_sha256'] and Evaluator.model_digest(model) == parameters
-            atomic_json(out / 'integrity.json', {'file_and_memory_weights_unchanged': unchanged, 'checked_at': time.time()})
+            atomic_json(out / 'integrity.json', {'file_and_memory_weights_unchanged': unchanged,
+                        'base_checkpoint_unchanged': digest(checkpoint) == settings['checkpoint_sha256'],
+                        'checked_at': time.time()})
         if awake:
             ctypes.windll.kernel32.SetThreadExecutionState(0x80000000)
         for lock in locks:
