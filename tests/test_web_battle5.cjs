@@ -34,7 +34,7 @@ async function main(){
   assert.equal(fetches,1);await assert.rejects(()=>importTeamInput('not a team'),/six/);
   await assert.rejects(()=>importTeamInput('https://pokepast.es/1234567890abcdef',async()=>new Response('x'.repeat(100001))),/Could not read/);
   const fixture=Object.assign(Object.create(Battle.prototype),{log:[],preview:{p1:[],p2:[]},field:{p1:[],p2:[]},state:'playing',lastAction:Date.now()});
-  fixture.publicEvent('|switch|p1a: Mimikyu|Mimikyu, L50|100/200');fixture.publicEvent('|switch|p2a: Incineroar|Incineroar, L50|100/100');fixture.publicEvent('|-sethp|p1a: Mimikyu|86/200|p2a: Incineroar|43/100');assert.equal(fixture.field.p2[0].condition,'43/100');assert.equal(fixture.field.p1[0].condition,'86/200');fixture.log=[];
+  fixture.publicEvent('|switch|p1a: Mimikyu|Mimikyu, L50|100/200');fixture.publicEvent('|switch|p2a: Incineroar|Incineroar, L50|100/100');fixture.publicEvent('|-sethp|p1a: Mimikyu|86/200|p2a: Incineroar|43/100');assert.equal(fixture.field.p2[0].condition,'43/100');assert.equal(fixture.field.p1[0].condition,'86/200');fixture.publicEvent('|replace|p2a: Zoroark|Zoroark, L50');assert.equal(fixture.field.p2[0].condition,'43/100');fixture.log=[];
   fixture.publicEvent('|-fieldstart|move: Grassy Terrain');fixture.publicEvent('|-fieldstart|move: Trick Room');fixture.publicEvent('|-fieldend|move: Trick Room');
   assert.equal(fixture.terrain,'move: Grassy Terrain');assert.deepEqual(fixture.effects,['move: Grassy Terrain']);
   for(let n=1;n<=700;n++)fixture.publicEvent('|turn|'+n);

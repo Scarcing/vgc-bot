@@ -65,3 +65,40 @@ events only, with extra caution around unrevealed Illusion users. Snowscape is
 recognised as five-turn snow (or eight with Icy Rock). Log percentages use active
 position HP baselines including Pain Split and position swaps; these calculations
 are presentation only and do not change simulator damage or policy actions.
+
+## Capacity measurement, 20 November 2026
+
+The Lighthouse host has two vCPUs and 3,723 MiB RAM. With the normal services
+running, available host memory was about 2,519 MiB. The production battle service
+used about 340 MiB idle, with a previously observed peak of about 454 MiB.
+
+A short isolated benchmark used the production simulator and frozen policy,
+sharing one model between battles while keeping recurrent state separately for
+each battle. It ran inside the existing battle slice with its aggregate half-core
+CPU cap, with the production battle service briefly stopped and automatically
+restarted. The main website, Discord and refresh schedules remained running.
+Human choices were submitted immediately, up to eight decisions per battle;
+there was no training or external Showdown connection.
+
+| Simultaneous battles | Sampled process-tree peak RAM | Bot decisions sampled | 95th percentile decision round trip |
+| --- | --- | --- | --- |
+| 1 | 368 MiB | 7 | 0.27 s |
+| 2 | 372 MiB | 11 | 0.80 s |
+| 4 | 390 MiB | 23 | 1.20 s |
+| 8 | 403 MiB | 53 | 2.70 s |
+
+Model-loaded baseline was 347 MiB. The batches consumed approximately
+0.14–0.20 CPU-seconds per bot decision including simulation and feature encoding,
+so the reserved half-core supports roughly 2.5–3.6 bot decisions per second under
+sustained load. RAM growth is small when the model is shared; loading a separate
+model for every match would duplicate roughly 300–350 MiB per worker.
+
+Four concurrent battles is a conservative candidate for a future implementation;
+eight completed this short burst test but is not a proven sustained capacity.
+These samples cover early turns, not full-length battles, long-lived logs or
+peak primary refresh load. More simultaneous users increase inference queue
+latency even before memory limits are reached. Production remains at **one
+active battle and four queued**. Increasing it requires per-battle policy state
+and request routing in the production worker, plus full-battle load validation;
+raising only the active-battle limit would mix recurrent state. The primary-site
+resource reservations and admission checks should remain in place.

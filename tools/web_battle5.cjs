@@ -133,7 +133,7 @@ class Battle {
     const p=line.split('|'),kind=p[1],side=p[2]?.slice(0,2),slot=p[2]?.[2]==='b'?1:0;
     if(kind==='poke'&&this.preview[p[2]])this.preview[p[2]].push(p[3]);
     if(kind==='turn')this.turn=Number(p[2]);
-    if(['switch','drag','replace'].includes(kind))this.field[side][slot]={ident:p[2],details:p[3],condition:p[4],boosts:{}};
+    if(['switch','drag','replace'].includes(kind)){const previous=kind==='replace'?this.field[side]?.[slot]:null;this.field[side][slot]={...previous,ident:p[2],details:p[3],condition:p[4]||previous?.condition,boosts:previous?.boosts||{}};}
     const mon=this.field[side]?.[slot];
     if(mon){
       if(['-damage','-heal','-sethp'].includes(kind))mon.condition=p[3];
