@@ -1,7 +1,7 @@
 # Tinkaton website battles
 
 The Tinkatool `/tinkaton-bot` tab uses saved Poképaste text from device teams and
-the signed-in user's My Teams. The website proxies `/session`, `/choice`, `/cancel` and `/log` to a separate loopback service on port 3002. A random HttpOnly,
+the signed-in user's My Teams. The website proxies `/session`, `/choice`, `/cancel`, `/log` and `/import` to a separate loopback service on port 3002. A random HttpOnly,
 SameSite cookie identifies the browser's private battle. No account password or
 Showdown login is involved. The simulator validates all submitted teams under the
 pinned training version of Champions M-C; current website balance previews do not
@@ -51,3 +51,10 @@ the pinned simulator’s own-player request. Opponent tooltips contain only
 publicly revealed information. Routine snapshots include the latest 600 protocol
 lines; the complete in-memory log is available to its owner after the battle
 finishes, with readable text and the player-visible protocol in the download.
+
+Field-effect timers are derived only from public events and the human player’s
+known held items. Hidden opponent duration extenders are represented by a range;
+counters decrease at the simulator’s public upkeep event and reset on renewal.
+The lobby also accepts pasted team text or a strict HTTPS pokepast.es URL. Remote
+imports have an eight-second timeout, a 100 KB response limit, no redirects and
+a maximum of two concurrent imports. All imports pass the pinned format validator.

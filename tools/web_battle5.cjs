@@ -8,11 +8,63 @@ const {enumerate,updateBoard}=require('./stage5_bridge.cjs');
 const dex=Dex.mod('champions'),text=dex.loadTextData();
 function moveInfo(id){const m=dex.moves.get(id);return {id:m.id,name:m.name,type:m.type,category:m.category,power:m.basePower,accuracy:m.accuracy,pp:m.pp,priority:m.priority,description:m.desc||text.Moves[m.id]?.desc||text.Moves[m.id]?.shortDesc||''};}
 function ownInfo(mon){const p=dex.species.get(mon.details.split(',')[0]),ability=dex.abilities.get(mon.ability||mon.baseAbility),item=dex.items.get(mon.item);return {...mon,types:p.types,ability:ability.name,abilityDescription:text.Abilities[ability.id]?.desc||text.Abilities[ability.id]?.shortDesc||'',item:item.name,itemDescription:text.Items[item.id]?.desc||text.Items[item.id]?.shortDesc||'',moves:mon.moves.map(moveInfo)};}
+const effectId=value=>String(value||'').replace(/^move: /,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+class EffectTimers {
+  constructor(){this.active=new Map();this.lastMove=null;}
+  event(line,ownTeam=[]){
+    const p=line.split('|'),kind=p[1];
+    if(kind==='move')this.lastMove={actor:p[2],id:effectId(p[3])};
+    if(kind==='upkeep'){
+      for(const timer of this.active.values())if(timer.max!==null){timer.min=Math.max(0,timer.min-1);timer.max=Math.max(0,timer.max-1);if(timer.min===0&&timer.max>0)timer.min=timer.max;}
+      return;
+    }
+    const weather=kind==='-weather',field=kind==='-fieldstart',side=kind==='-sidestart';
+    if(weather&&p.includes('[upkeep]'))return;
+    if(kind==='-fieldend'){this.active.delete('field:'+effectId(p[2]));return;}
+    if(kind==='-sideend'){this.active.delete(p[2].slice(0,2)+':'+effectId(p[3]));return;}
+    if(!weather&&!field&&!side)return;
+    const value=side?p[3]:p[2],id=effectId(value),key=weather?'weather':side?p[2].slice(0,2)+':'+id:'field:'+id;
+    if(weather&&id==='none'){this.active.delete(key);return;}
+    const actor=p.find(value=>value.startsWith('[of] '))?.slice(5)||(this.lastMove?.id===id?this.lastMove.actor:null);
+    const own=actor?.startsWith('p1'),mon=own?ownTeam.find(mon=>mon.ident.replace(/^p1: /,'')===actor.replace(/^p1[ab]: /,'')):null;
+    const item=mon?effectId(mon.item):null;
+    let min=null,max=null;
+    const rock={raindance:'damprock',sunnyday:'heatrock',sandstorm:'smoothrock',snow:'icyrock',hail:'icyrock'}[id];
+    if(rock||/terrain$/.test(id)||['reflect','lightscreen','auroraveil'].includes(id)){
+      const extender=rock||(/terrain$/.test(id)?'terrainextender':'lightclay');
+      min=item===null?5:item===extender?8:5;max=item===null?8:min;
+    }else{const duration={trickroom:5,magicroom:5,wonderroom:5,gravity:5,mudsport:5,watersport:5,fairylock:2,tailwind:4,safeguard:5,mist:5,luckychant:5,seaoffire:4,swamp:4,rainbow:4}[id];if(duration)min=max=duration;}
+    const label=({raindance:'Rain',sunnyday:'Sun',primordialsea:'Heavy rain',desolateland:'Harsh sun',deltastream:'Strong winds'}[id]||value.replace(/^move: /,''))+(side?(p[2].startsWith('p1')?' · Your side':' · Opponent'): '');
+    this.active.set(key,{label,min,max,abilityBound:['primordialsea','desolateland','deltastream'].includes(id)});
+  }
+  view(){return [...this.active.values()].map(timer=>({...timer}));}
+}
+async function importTeamInput(input,fetcher=fetch){
+  if(typeof input!=='string'||!input.trim()||input.length>20000)throw Error('Enter a Poképaste link or a team under 20,000 characters.');
+  let paste=input.trim(),title='Imported team';
+  if(/^https?:\/\//i.test(paste)){
+    let url;try{url=new URL(paste);}catch{throw Error('Enter a valid Poképaste link.');}
+    if(url.protocol!=='https:'||url.hostname!=='pokepast.es'||url.port||url.username||url.password||!/^\/[a-f0-9]{16}(?:\/(?:json|raw))?\/?$/i.test(url.pathname))throw Error('Use an HTTPS link from pokepast.es.');
+    const hash=url.pathname.split('/')[1];
+    try{
+      const response=await fetcher('https://pokepast.es/'+hash+'/json',{signal:AbortSignal.timeout(8000),redirect:'error'});
+      if(!response.ok)throw Error('Unavailable');
+      const reader=response.body.getReader(),chunks=[];let bytes=0;
+      while(true){const {value,done}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>100000){await reader.cancel();throw Error('Too large');}chunks.push(Buffer.from(value));}
+      const data=JSON.parse(Buffer.concat(chunks).toString('utf8'));paste=data.paste;title=String(data.title||title).slice(0,120);
+    }catch{throw Error('Could not read that Poképaste. Paste the team text instead.');}
+  }
+  if(typeof paste!=='string'||paste.length>20000)throw Error('The team text is too large or invalid.');
+  const team=Teams.import(paste);if(!team||team.length!==6)throw Error('Import a complete team of six Pokémon.');
+  const problems=new TeamValidator(FORMAT).validateTeam(team);if(problems)throw Error(problems.join(' '));
+  return {paste:Teams.export(team,{useStatPoints:true}),title};
+}
 
 class Battle {
   constructor(team,opponent,infer,onEnd){
     this.state='playing';this.log=[];this.preview={p1:[],p2:[]};this.board={preview:[],facts:[]};this.field={p1:[],p2:[]};this.turn=0;this.serial=0;this.request=null;this.botView=features.createView();this.botPending=null;this.infer=infer;this.onEnd=onEnd;this.touched=Date.now();this.started=Date.now();this.lastAction=Date.now();
     this.stream=new BattleStream();this.channels=getPlayerStreams(this.stream);
+    this.effectTimers=new EffectTimers();
     for(const seat of ['p1','p2'])this.consume(seat).catch(()=>this.finish('Battle stopped. Please start a new battle.'));
     for(const seat of ['omniscient','spectator','p3','p4'])(async()=>{for await(const _ of this.channels[seat]){}})().catch(()=>{});
     this.channels.omniscient.write(`>start ${JSON.stringify({formatid:FORMAT})}\n>player p1 ${JSON.stringify({name:'You',team})}\n>player p2 ${JSON.stringify({name:'Tinkaton',team:opponent.packed})}`);
@@ -49,6 +101,7 @@ class Battle {
     }
   }
   publicEvent(line){
+    (this.effectTimers??=new EffectTimers()).event(line,this.ownTeam);
     const p=line.split('|'),kind=p[1],side=p[2]?.slice(0,2),slot=p[2]?.[2]==='b'?1:0;
     if(kind==='poke'&&this.preview[p[2]])this.preview[p[2]].push(p[3]);
     if(kind==='turn')this.turn=Number(p[2]);
@@ -82,7 +135,7 @@ class Battle {
   }
   botChoice(msg){if(this.state!=='playing'||this.botPending?.id!==msg.id)return;const choice=this.botPending.choices[msg.index];if(!choice)return this.finish('Battle stopped.');this.botPending=null;this.channels.p2.write(choice);}
   finish(result){if(this.state!=='playing')return;this.state='finished';this.result=result;this.request=null;this.botPending=null;this.stream.writeEnd();this.onEnd();}
-  view(){return {state:this.state,result:this.result,turn:this.turn,preview:this.preview,field:this.field,weather:this.weather,terrain:this.terrain,effects:this.effects||[],ownTeam:this.ownTeam||[],log:this.log.slice(-600),request:this.request,error:this.error,remainingSeconds:Math.max(0,180-Math.floor((Date.now()-this.lastAction)/1000))};}
+  view(){return {state:this.state,result:this.result,turn:this.turn,preview:this.preview,field:this.field,weather:this.weather,terrain:this.terrain,effects:this.effects||[],effectTimers:this.effectTimers?.view()||[],ownTeam:this.ownTeam||[],log:this.log.slice(-600),request:this.request,error:this.error,remainingSeconds:Math.max(0,180-Math.floor((Date.now()-this.lastAction)/1000))};}
 }
 
 function resourceAvailable(){
@@ -137,6 +190,7 @@ async function main(){
   const refresh=()=>execFile('/usr/bin/systemctl',['list-units','--state=activating,active','--type=service','--no-legend','--plain'],{timeout:3000},(error,stdout)=>{busy=Boolean(error)||/^\s*tinkatool-(?:daily|tournaments(?:-live)?|ladder)\.service\s/m.test(stdout||'');});
   if(process.platform==='linux'){refresh();setInterval(refresh,10000).unref();}
   setInterval(()=>service.tick(),2000).unref();
+  let importing=0;
   const server=http.createServer(async(req,res)=>{
     const send=(status,body)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(body));};
     const owner=req.headers['x-tinkaton-owner'];if(typeof owner!=='string'||!/^[a-f0-9]{64}$/.test(owner))return send(403,{error:'Invalid battle session.'});
@@ -146,6 +200,10 @@ async function main(){
       if(req.method!=='POST')return send(404,{error:'Not found.'});
       let body='';for await(const chunk of req){body+=chunk;if(body.length>24000)return send(413,{error:'Team is too large.'});}
       const data=JSON.parse(body||'{}');
+      if(req.url==='/import'){
+        if(importing>=2)throw Object.assign(Error('Team import is busy. Try again shortly.'),{status:429});
+        importing++;try{return send(200,await importTeamInput(data.text));}finally{importing--;}
+      }
       if(req.url==='/session')return send(200,service.create(owner,data.paste));
       if(req.url==='/cancel')return send(200,service.cancel(owner));
       if(req.url==='/choice'){
@@ -160,4 +218,4 @@ async function main(){
   process.on('SIGTERM',()=>{worker.kill();process.exit(0);});
 }
 if(require.main===module)main().catch(()=>process.exit(1));
-module.exports={Battle,createService,resourceAvailable};
+module.exports={Battle,createService,resourceAvailable,EffectTimers,importTeamInput};
