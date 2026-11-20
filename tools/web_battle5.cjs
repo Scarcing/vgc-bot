@@ -1,10 +1,13 @@
 'use strict';
 const http=require('node:http'),fs=require('node:fs'),{randomInt,randomUUID}=require('node:crypto');
 const {spawn,execFile}=require('node:child_process'),readline=require('node:readline');
-const {BattleStream,getPlayerStreams,Teams,TeamValidator}=require('../vendor/pokemon-showdown/dist/sim');
+const {BattleStream,getPlayerStreams,Teams,TeamValidator,Dex}=require('../vendor/pokemon-showdown/dist/sim');
 const features=require('./live_stage5_features.cjs');
 const {normalizeRequest,FORMAT}=require('./serve_stage5.cjs');
 const {enumerate,updateBoard}=require('./stage5_bridge.cjs');
+const dex=Dex.mod('champions'),text=dex.loadTextData();
+function moveInfo(id){const m=dex.moves.get(id);return {id:m.id,name:m.name,type:m.type,category:m.category,power:m.basePower,accuracy:m.accuracy,pp:m.pp,priority:m.priority,description:m.desc||text.Moves[m.id]?.desc||text.Moves[m.id]?.shortDesc||''};}
+function ownInfo(mon){const p=dex.species.get(mon.details.split(',')[0]),ability=dex.abilities.get(mon.ability||mon.baseAbility),item=dex.items.get(mon.item);return {...mon,types:p.types,ability:ability.name,abilityDescription:text.Abilities[ability.id]?.desc||text.Abilities[ability.id]?.shortDesc||'',item:item.name,itemDescription:text.Items[item.id]?.desc||text.Items[item.id]?.shortDesc||'',moves:mon.moves.map(moveInfo)};}
 
 class Battle {
   constructor(team,opponent,infer,onEnd){
@@ -21,6 +24,7 @@ class Battle {
         const raw=JSON.parse(line.slice(9));
         if(raw.wait){if(seat==='p1')this.request=null;continue;}
         if(seat==='p1'){
+          this.ownTeam=raw.side.pokemon.map(mon=>({...ownInfo(mon),maxhp:Number(mon.condition.split(' ')[0].split('/')[1])||this.ownTeam?.find(old=>old.ident===mon.ident)?.maxhp||0}));
           const choices=enumerate(raw,this.board);this.lastAction=Date.now();
           this.request={id:++this.serial,raw,choices};
         }else{
@@ -57,10 +61,19 @@ class Battle {
       if(kind==='-boost'||kind==='-unboost')mon.boosts[p[3]]=(mon.boosts[p[3]]||0)+(kind==='-boost'?1:-1)*Number(p[4]);
       if(kind==='-clearboost')mon.boosts={};
       if(kind==='detailschange')mon.details=p[3];
+      if(kind==='move'){mon.moves??=[];if(!mon.moves.includes(p[3]))mon.moves.push(p[3]);}
+      if(kind==='-ability')mon.ability=p[3];
+      if(kind==='-item')mon.item=p[3];
+      if(kind==='-enditem'){mon.item=p[3];mon.itemUsed=true;}
+      if(kind==='-start'){mon.volatiles??=[];if(!mon.volatiles.includes(p[3]))mon.volatiles.push(p[3]);}
+      if(kind==='-end')mon.volatiles=mon.volatiles?.filter(v=>v!==p[3]);
     }
+    if(side==='p1'&&this.ownTeam){const own=this.ownTeam.find(m=>m.ident.replace(/^p1: /,'')===p[2]?.replace(/^p1[ab]: /,''));if(own&&['-damage','-heal','-sethp','switch','drag','faint'].includes(kind))own.condition=kind==='faint'?'0 fnt':p[['switch','drag'].includes(kind)?4:3];}
     if(kind==='-weather')this.weather=p[2]==='none'?'':p[2];
-    if(kind==='-fieldstart')this.terrain=p[2];if(kind==='-fieldend')this.terrain='';
-    if(line.startsWith('|')&&!['','request'].includes(kind)){this.log.push(line);if(this.log.length>250)this.log.shift();}
+    if(kind==='-fieldstart'){this.effects??=[];if(!this.effects.includes(p[2]))this.effects.push(p[2]);}
+    if(kind==='-fieldend')this.effects=this.effects?.filter(effect=>effect!==p[2]);
+    this.terrain=this.effects?.find(effect=>/Terrain/.test(effect))||'';
+    if(line.startsWith('|')&&!['','request'].includes(kind)){this.log.push(line);if(this.log.length>50000)this.finish('Battle ended after reaching the log limit.');}
   }
   choose(id,index){
     if(this.state!=='playing'||!this.request||id!==this.request.id)throw Error('The turn changed. Please choose again.');
@@ -69,7 +82,7 @@ class Battle {
   }
   botChoice(msg){if(this.state!=='playing'||this.botPending?.id!==msg.id)return;const choice=this.botPending.choices[msg.index];if(!choice)return this.finish('Battle stopped.');this.botPending=null;this.channels.p2.write(choice);}
   finish(result){if(this.state!=='playing')return;this.state='finished';this.result=result;this.request=null;this.botPending=null;this.stream.writeEnd();this.onEnd();}
-  view(){return {state:this.state,result:this.result,turn:this.turn,preview:this.preview,field:this.field,weather:this.weather,terrain:this.terrain,log:this.log,request:this.request,error:this.error,remainingSeconds:Math.max(0,180-Math.floor((Date.now()-this.lastAction)/1000))};}
+  view(){return {state:this.state,result:this.result,turn:this.turn,preview:this.preview,field:this.field,weather:this.weather,terrain:this.terrain,effects:this.effects||[],ownTeam:this.ownTeam||[],log:this.log.slice(-600),request:this.request,error:this.error,remainingSeconds:Math.max(0,180-Math.floor((Date.now()-this.lastAction)/1000))};}
 }
 
 function resourceAvailable(){
@@ -109,7 +122,7 @@ function createService({teams,infer,ready=()=>true,resources=resourceAvailable,p
     }
     pump();
   }
-  return {status,create,cancel,tick,choose:(owner,id,index)=>{const battle=sessions.get(owner)?.battle;if(!battle)throw Error('No active battle.');battle.choose(id,index);},botChoice:msg=>active?.battle?.botChoice(msg),fail:()=>active?.battle?.finish('Tinkaton disconnected. Please start a new battle.')};
+  return {status,create,cancel,tick,download:owner=>{const battle=sessions.get(owner)?.battle;if(battle?.state!=='finished')throw Error('Finish the battle before downloading its log.');return {log:battle.log,result:battle.result};},choose:(owner,id,index)=>{const battle=sessions.get(owner)?.battle;if(!battle)throw Error('No active battle.');battle.choose(id,index);},botChoice:msg=>active?.battle?.botChoice(msg),fail:()=>active?.battle?.finish('Tinkaton disconnected. Please start a new battle.')};
 }
 
 async function main(){
@@ -129,6 +142,7 @@ async function main(){
     const owner=req.headers['x-tinkaton-owner'];if(typeof owner!=='string'||!/^[a-f0-9]{64}$/.test(owner))return send(403,{error:'Invalid battle session.'});
     try{
       if(req.method==='GET'&&req.url==='/session')return send(200,service.status(owner));
+      if(req.method==='GET'&&req.url==='/log')return send(200,service.download(owner));
       if(req.method!=='POST')return send(404,{error:'Not found.'});
       let body='';for await(const chunk of req){body+=chunk;if(body.length>24000)return send(413,{error:'Team is too large.'});}
       const data=JSON.parse(body||'{}');

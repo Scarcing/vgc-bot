@@ -1,8 +1,7 @@
 # Tinkaton website battles
 
 The Tinkatool `/tinkaton-bot` tab uses saved Poképaste text from device teams and
-the signed-in user's My Teams. The website proxies only `/session`, `/choice`
-and `/cancel` to a separate loopback service on port 3002. A random HttpOnly,
+the signed-in user's My Teams. The website proxies `/session`, `/choice`, `/cancel` and `/log` to a separate loopback service on port 3002. A random HttpOnly,
 SameSite cookie identifies the browser's private battle. No account password or
 Showdown login is involved. The simulator validates all submitted teams under the
 pinned training version of Champions M-C; current website balance previews do not
@@ -44,3 +43,11 @@ Install the slice and `tinkaton-battle.service` from `deploy/`. It uses the exis
 CPU-only Python venv and frozen serving bundle under `/opt/tinkatool-player/`.
 No new public port is opened. Check `systemctl show tinkaton-battle.slice` for
 actual resource limits, and `journalctl -u tinkaton-battle` for model readiness.
+
+The battle interface uses a field panel, sequential left/right action selection
+and a turn-grouped log. Weather and terrain are rendered from public events.
+Move details and the human team’s current stats, ability, item and HP come from
+the pinned simulator’s own-player request. Opponent tooltips contain only
+publicly revealed information. Routine snapshots include the latest 600 protocol
+lines; the complete in-memory log is available to its owner after the battle
+finishes, with readable text and the player-visible protocol in the download.

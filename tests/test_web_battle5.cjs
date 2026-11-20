@@ -1,10 +1,15 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),{spawn}=require('node:child_process'),readline=require('node:readline');
-const {createService}=require('../tools/web_battle5.cjs');
+const {createService,Battle}=require('../tools/web_battle5.cjs');
 const features=require('../tools/live_stage5_features.cjs');
 const {Teams}=require('../vendor/pokemon-showdown/dist/sim');
 const teams=JSON.parse(fs.readFileSync('artifacts/serving-stage5/teams.json'));
 async function main(){
+  const fixture=Object.assign(Object.create(Battle.prototype),{log:[],preview:{p1:[],p2:[]},field:{p1:[],p2:[]},state:'playing',lastAction:Date.now()});
+  fixture.publicEvent('|-fieldstart|move: Grassy Terrain');fixture.publicEvent('|-fieldstart|move: Trick Room');fixture.publicEvent('|-fieldend|move: Trick Room');
+  assert.equal(fixture.terrain,'move: Grassy Terrain');assert.deepEqual(fixture.effects,['move: Grassy Terrain']);
+  for(let n=1;n<=700;n++)fixture.publicEvent('|turn|'+n);
+  assert.equal(fixture.log.length,703);assert.equal(fixture.view().log.length,600);
   const worker=spawn(process.env.PYTHON||'python3',['-m','vgc_pipeline.web_policy5'],{stdio:['pipe','pipe','inherit']});
   const infer=msg=>worker.stdin.write(JSON.stringify(msg)+'\n');
   let ready=false,resources=false,primary=false;
@@ -28,6 +33,9 @@ async function main(){
         let overlap=Math.min(previous.length,state.log.length);while(overlap&&!previous.slice(-overlap).every((line,i)=>line===state.log[i]))overlap--;
         for(const line of state.log.slice(overlap))features.update(view,line);previous=state.log.slice();
         assert.equal(req.raw.side.id,'p1');assert([4,6].includes(req.raw.side.pokemon.length));assert(!('p2' in req.raw));
+        assert.equal(state.ownTeam.length,req.raw.side.pokemon.length);
+        assert(state.ownTeam.every(mon=>mon.types.length&&mon.moves.every(move=>move.name&&move.description)&&Number.isFinite(mon.stats.atk)));
+        assert.throws(()=>service.download('bob'),/Finish/);
         const encoded=features.encode(view,req.raw);const best=encoded.tactical.reduce((best,x,i)=>x.score>encoded.tactical[best].score?i:best,0);
         const index=req.choices.indexOf(encoded.choices[best]);assert(index>=0);
         assert.throws(()=>service.choose('alice',-1,index),/turn changed/);service.choose('alice',req.id,index);decisions++;
@@ -35,7 +43,7 @@ async function main(){
       }
       await new Promise(r=>setTimeout(r,10));
     }
-    assert.equal(service.status('alice').state,'finished');service.cancel('bob');assert.equal(service.status('bob').state,'idle');
+    assert.equal(service.status('alice').state,'finished');assert(service.download('alice').log.some(line=>line==='|start'));assert.throws(()=>service.download('bob'),/Finish/);service.cancel('bob');assert.equal(service.status('bob').state,'idle');
     console.log('Owner isolation, CTS player view, queue, primary-job and memory admission gates passed');
   }finally{worker.kill();service.cancel('alice');service.cancel('bob');}
 }
