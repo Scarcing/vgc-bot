@@ -38,7 +38,7 @@ async function main(){
   fixture.publicEvent('|-fieldstart|move: Grassy Terrain');fixture.publicEvent('|-fieldstart|move: Trick Room');fixture.publicEvent('|-fieldend|move: Trick Room');
   assert.equal(fixture.terrain,'move: Grassy Terrain');assert.deepEqual(fixture.effects,['move: Grassy Terrain']);
   for(let n=1;n<=700;n++)fixture.publicEvent('|turn|'+n);
-  assert.equal(fixture.log.length,703);assert.equal(fixture.view().log.length,600);
+  assert.equal(fixture.log.length,703);assert.equal(fixture.view().log.length,600);assert.equal(fixture.view().logStart,103);assert.equal(fixture.view().logTotal,703);
   const worker=spawn(process.env.PYTHON||'python3',['-m','vgc_pipeline.web_policy5'],{stdio:['pipe','pipe','inherit']});
   const infer=msg=>worker.stdin.write(JSON.stringify(msg)+'\n');
   let ready=false,resources=false,primary=false;

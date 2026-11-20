@@ -55,6 +55,9 @@ the pinned simulator’s own-player request. Opponent tooltips contain only
 publicly revealed information. Routine snapshots include the latest 600 protocol
 lines; the complete in-memory log is available to its owner after the battle
 finishes, with readable text and the player-visible protocol in the download.
+Snapshots include a battle key and absolute log offsets so browser playback can
+append events exactly once, catch up after a missed poll, and avoid replaying old
+turns on refresh. Animations and replay viewing run entirely in the browser.
 
 Field-effect timers are derived only from public events and the human player’s
 known held items. Hidden opponent duration extenders are represented by a range;
@@ -108,3 +111,33 @@ the global cap, queue promotion, late replies, cleanup and worker failure.
 `tests/test_web_policy5.py` verifies that interleaved matches retain separate
 recurrent memory and replacement matches start with fresh memory. The primary-site
 resource reservations and admission checks remain in place.
+
+## Saved and shared replays
+
+The website offers Watch replay, Save replay HTML, Share replay and the existing
+text log download after a battle. Its lobby and `/tinkaton-bot/replay` can import
+old text logs containing the Battle protocol section, replay JSON, or exported
+HTML. Readable text alone cannot reconstruct the field. The HTML contains the
+log, styles and player code; sprite images still load from their recorded URLs.
+
+Playback supports play/pause, previous/next turn, a turn slider and playback
+speed. Live battles use the same scene renderer for ordered move, HP, switch,
+Mega and faint animations, with a skip button and reduced-motion support. The
+simulator continues independently while controls wait for playback to catch up.
+
+Sharing is explicit and creates an unlisted 96-bit random URL at
+`/tinkaton-bot/replay/<id>`. No listing or automatic publishing is provided.
+The website saves only normalized battle events: private requests, sent choices,
+team sheets and chat are excluded, and exact HP is converted to percentages.
+Replays and their events are escaped when rendered. Imported HTML is treated as
+a data container; its scripts and markup are never executed by the importer.
+
+Storage lives outside releases at `/var/lib/tinkatool/replays` in production,
+configurable with `TINKATON_REPLAY_DIR`. Records survive website/battle restarts
+and contain no account credentials or bot state. Local storage is ignored by Git.
+Each normalized replay is limited to 1 MB and 50,000 lines. Storage is capped at
+100 MiB and 1,000 files; reaching the cap rejects new shares without deleting
+existing links, while HTML export remains available. Writes are serialized and
+limited to five per browser owner per hour and 60 globally per hour. Existing
+records have no automatic expiry. Replay reads need no battle cookie, inference
+worker or battle slot; replay pages are marked noindex and suppress referrers.
