@@ -1,0 +1,10 @@
+[Unit]
+Description=Secondary Tinkaton battle workloads
+
+[Slice]
+CPUQuota=50%
+CPUWeight=10
+MemoryHigh=700M
+MemoryMax=900M
+MemorySwapMax=0
+IOWeight=10

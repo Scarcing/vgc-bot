@@ -1,0 +1,28 @@
+[Unit]
+Description=Tinkaton website battles with frozen Stage 5 Final
+After=network.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=tinkatool
+Group=tinkatool
+Slice=tinkaton-battle.slice
+WorkingDirectory=/opt/tinkatool-player/current
+Environment=PYTHON=/opt/tinkatool-player/venv/bin/python
+Environment=OMP_NUM_THREADS=1
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/local/bin/node --max-old-space-size=256 tools/web_battle5.cjs
+Restart=always
+RestartSec=15
+KillMode=control-group
+TimeoutStopSec=10
+Nice=15
+IOSchedulingClass=idle
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

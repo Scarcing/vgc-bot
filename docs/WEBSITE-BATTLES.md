@@ -1,0 +1,46 @@
+# Tinkaton website battles
+
+The Tinkatool `/tinkaton-bot` tab uses saved Poképaste text from device teams and
+the signed-in user's My Teams. The website proxies only `/session`, `/choice`
+and `/cancel` to a separate loopback service on port 3002. A random HttpOnly,
+SameSite cookie identifies the browser's private battle. No account password or
+Showdown login is involved. The simulator validates all submitted teams under the
+pinned training version of Champions M-C; current website balance previews do not
+change this version.
+
+`tools/web_battle5.cjs` runs the pinned Showdown BattleStream with separate player
+channels. Only the human's p1 request and public p1-channel events reach the
+browser. Only the bot's p2 request and p2-channel history reach its feature encoder.
+The omniscient and spectator streams are drained and discarded. Neither the bot's
+packed team, team ID, hidden sets nor private request is exposed to the browser.
+`vgc_pipeline/web_policy5.py` loads the exported frozen Stage 5 Final checkpoint,
+verifies bundle hashes, performs CPU inference and keeps recurrent memory for the
+current battle. Every battle randomly draws from the 472 unique training teams.
+There are no updates to weights or training datasets.
+
+Battles are CTS, best of one, bring four from six, with ordered leads. A legal
+candidate list provides human move, target, switch and Mega choices. Refreshing
+the page resumes the current battle through its cookie. Queued users need to keep
+the tab open. Sessions and teams remain in memory and disappear on service
+restart. Finished sessions expire after 15 minutes; inactive turns after three
+minutes; total battle duration is limited to 45 minutes.
+
+## Priority for primary website work
+
+- One active simulator and one CPU inference worker; at most four queued teams.
+- `tinkaton-battle.slice` caps the whole process tree at 50% of one CPU and 900 MB
+  RAM, throttles memory above 700 MB, and forbids swap. On the current 2-vCPU,
+  3.7-GB host this leaves at least 1.5 CPUs and roughly 2.8 GB outside the battle
+  workload's hard limits (including OS and primary website operations).
+- Nice 15, CPUWeight 10 and idle I/O scheduling give other work higher priority.
+- New battles require at least 1.5 GB of available host memory and no active
+  `tinkatool-daily`, `tinkatool-tournaments`, `tinkatool-tournaments-live` or
+  `tinkatool-ladder` service. Existing battles continue under the hard limits.
+- Primary refresh timers are preserved. The previous external Showdown player is
+  disabled when installing this service so it does not consume a second model's
+  memory. Discord Tinkaton runs independently.
+
+Install the slice and `tinkaton-battle.service` from `deploy/`. It uses the existing
+CPU-only Python venv and frozen serving bundle under `/opt/tinkatool-player/`.
+No new public port is opened. Check `systemctl show tinkaton-battle.slice` for
+actual resource limits, and `journalctl -u tinkaton-battle` for model readiness.

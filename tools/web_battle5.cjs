@@ -1,0 +1,149 @@
+'use strict';
+const http=require('node:http'),fs=require('node:fs'),{randomInt,randomUUID}=require('node:crypto');
+const {spawn,execFile}=require('node:child_process'),readline=require('node:readline');
+const {BattleStream,getPlayerStreams,Teams,TeamValidator}=require('../vendor/pokemon-showdown/dist/sim');
+const features=require('./live_stage5_features.cjs');
+const {normalizeRequest,FORMAT}=require('./serve_stage5.cjs');
+const {enumerate,updateBoard}=require('./stage5_bridge.cjs');
+
+class Battle {
+  constructor(team,opponent,infer,onEnd){
+    this.state='playing';this.log=[];this.preview={p1:[],p2:[]};this.board={preview:[],facts:[]};this.field={p1:[],p2:[]};this.turn=0;this.serial=0;this.request=null;this.botView=features.createView();this.botPending=null;this.infer=infer;this.onEnd=onEnd;this.touched=Date.now();this.started=Date.now();this.lastAction=Date.now();
+    this.stream=new BattleStream();this.channels=getPlayerStreams(this.stream);
+    for(const seat of ['p1','p2'])this.consume(seat).catch(()=>this.finish('Battle stopped. Please start a new battle.'));
+    for(const seat of ['omniscient','spectator','p3','p4'])(async()=>{for await(const _ of this.channels[seat]){}})().catch(()=>{});
+    this.channels.omniscient.write(`>start ${JSON.stringify({formatid:FORMAT})}\n>player p1 ${JSON.stringify({name:'You',team})}\n>player p2 ${JSON.stringify({name:'Tinkaton',team:opponent.packed})}`);
+  }
+  async consume(seat){
+    for await(const chunk of this.channels[seat])for(const line of chunk.split('\n')){
+      if(this.state!=='playing')return;
+      if(line.startsWith('|request|')){
+        const raw=JSON.parse(line.slice(9));
+        if(raw.wait){if(seat==='p1')this.request=null;continue;}
+        if(seat==='p1'){
+          const choices=enumerate(raw,this.board);this.lastAction=Date.now();
+          this.request={id:++this.serial,raw,choices};
+        }else{
+          const encoded=features.encode(this.botView,normalizeRequest(raw,'p2'));
+          this.botPending={id:randomUUID(),choices:encoded.choices};
+          this.infer({id:this.botPending.id,observation:encoded.observation,actions:encoded.actions,action_classes:encoded.action_classes});
+        }
+        continue;
+      }
+      if(line.startsWith('|error|')){
+        if(seat==='p2')throw Error('Policy choice failed');
+        this.error=line.replace('|error|','');continue;
+      }
+      if(line.startsWith('|showteam|'))continue;
+      if(/^\|(t:|player|uhtml|uhtmlchange|seed|debug|init|title|sentchoice)\|/.test(line))continue;
+      if(seat==='p2')features.update(this.botView,line);
+      else{
+        updateBoard(this.board,line);
+        this.publicEvent(line);
+        if(line.startsWith('|win|')||line==='|tie')this.finish(line==='|tie'?'Draw':line.slice(5)==='You'?'You won!':'Tinkaton won.');
+      }
+    }
+  }
+  publicEvent(line){
+    const p=line.split('|'),kind=p[1],side=p[2]?.slice(0,2),slot=p[2]?.[2]==='b'?1:0;
+    if(kind==='poke'&&this.preview[p[2]])this.preview[p[2]].push(p[3]);
+    if(kind==='turn')this.turn=Number(p[2]);
+    if(['switch','drag','replace'].includes(kind))this.field[side][slot]={ident:p[2],details:p[3],condition:p[4],boosts:{}};
+    const mon=this.field[side]?.[slot];
+    if(mon){
+      if(['-damage','-heal','-sethp'].includes(kind))mon.condition=p[3];
+      if(kind==='faint')mon.condition='0 fnt';
+      if(kind==='-status')mon.status=p[3];if(kind==='-curestatus')mon.status='';
+      if(kind==='-boost'||kind==='-unboost')mon.boosts[p[3]]=(mon.boosts[p[3]]||0)+(kind==='-boost'?1:-1)*Number(p[4]);
+      if(kind==='-clearboost')mon.boosts={};
+      if(kind==='detailschange')mon.details=p[3];
+    }
+    if(kind==='-weather')this.weather=p[2]==='none'?'':p[2];
+    if(kind==='-fieldstart')this.terrain=p[2];if(kind==='-fieldend')this.terrain='';
+    if(line.startsWith('|')&&!['','request'].includes(kind)){this.log.push(line);if(this.log.length>250)this.log.shift();}
+  }
+  choose(id,index){
+    if(this.state!=='playing'||!this.request||id!==this.request.id)throw Error('The turn changed. Please choose again.');
+    if(!Number.isInteger(index)||!this.request.choices[index])throw Error('Choose a legal action.');
+    const choice=this.request.choices[index];this.request=null;this.lastAction=Date.now();this.channels.p1.write(choice);this.error='';
+  }
+  botChoice(msg){if(this.state!=='playing'||this.botPending?.id!==msg.id)return;const choice=this.botPending.choices[msg.index];if(!choice)return this.finish('Battle stopped.');this.botPending=null;this.channels.p2.write(choice);}
+  finish(result){if(this.state!=='playing')return;this.state='finished';this.result=result;this.request=null;this.botPending=null;this.stream.writeEnd();this.onEnd();}
+  view(){return {state:this.state,result:this.result,turn:this.turn,preview:this.preview,field:this.field,weather:this.weather,terrain:this.terrain,log:this.log,request:this.request,error:this.error,remainingSeconds:Math.max(0,180-Math.floor((Date.now()-this.lastAction)/1000))};}
+}
+
+function resourceAvailable(){
+  try{const available=Number(fs.readFileSync('/proc/meminfo','utf8').match(/MemAvailable:\s+(\d+)/)[1]);return available>=1536*1024;}catch{return process.platform!=='linux';}
+}
+function createService({teams,infer,ready=()=>true,resources=resourceAvailable,primaryBusy=()=>false}={}){
+  const sessions=new Map();let active=null;const validator=new TeamValidator(FORMAT);
+  function pump(){
+    if(active||!ready()||!resources()||primaryBusy())return;
+    const entry=[...sessions.values()].find(s=>s.state==='queued');if(!entry)return;
+    active=entry;entry.state='playing';infer({type:'reset'});
+    entry.battle=new Battle(entry.team,teams[randomInt(teams.length)],infer,()=>{entry.state='finished';entry.finished=Date.now();active=null;setTimeout(pump,1000).unref();});entry.team=null;
+  }
+  function status(owner){
+    const s=sessions.get(owner);if(!s)return {state:'idle',available:ready()&&resources()&&!primaryBusy(),queued:[...sessions.values()].filter(s=>s.state==='queued').length};
+    s.touched=Date.now();if(s.battle){s.battle.touched=Date.now();return s.battle.view();}
+    return {state:s.state,position:[...sessions.values()].filter(x=>x.state==='queued').indexOf(s)+1,paused:!resources()||primaryBusy()};
+  }
+  function create(owner,paste){
+    if(!ready())throw Object.assign(Error('Tinkaton is warming up. Try again shortly.'),{status:503});
+    if(sessions.get(owner)&&sessions.get(owner).state!=='finished')throw Error('You already have a battle or queue entry.');
+    if([...sessions.values()].filter(s=>s.state!=='finished').length>=5)throw Object.assign(Error('The battle queue is full. Please try again later.'),{status:429});
+    if(typeof paste!=='string'||paste.length>20000)throw Error('Choose a saved team under 20,000 characters.');
+    const team=Teams.import(paste);if(!team||team.length!==6)throw Error('Choose a complete team of six Pokémon.');
+    const problems=validator.validateTeam(team);if(problems)throw Error(problems.join(' '));
+    const finished=[...sessions.entries()].filter(([,s])=>s.state==='finished');
+    while(finished.length>=24)sessions.delete(finished.shift()[0]);
+    sessions.set(owner,{team:Teams.pack(team),state:'queued',touched:Date.now()});pump();return status(owner);
+  }
+  function cancel(owner){const s=sessions.get(owner);if(s?.battle?.state==='playing'){s.battle.finish('You forfeited.');return s.battle.view();}sessions.delete(owner);pump();return {state:'idle'};}
+  function tick(){
+    const now=Date.now();
+    for(const [owner,s] of sessions){
+      if(s.battle?.state==='playing'&&(now-s.battle.lastAction>180000||now-s.battle.started>45*60000))s.battle.finish('Battle ended after inactivity.');
+      if(s.state==='queued'&&now-s.touched>60000)sessions.delete(owner);
+      if(s.state==='finished'&&now-s.finished>15*60000)sessions.delete(owner);
+    }
+    pump();
+  }
+  return {status,create,cancel,tick,choose:(owner,id,index)=>{const battle=sessions.get(owner)?.battle;if(!battle)throw Error('No active battle.');battle.choose(id,index);},botChoice:msg=>active?.battle?.botChoice(msg),fail:()=>active?.battle?.finish('Tinkaton disconnected. Please start a new battle.')};
+}
+
+async function main(){
+  const manifest=JSON.parse(fs.readFileSync('artifacts/serving-stage5/manifest.json'));
+  const teams=JSON.parse(fs.readFileSync(manifest.teams));let ready=false,busy=false;
+  const worker=spawn(process.env.PYTHON||'python3',['-m','vgc_pipeline.web_policy5'],{stdio:['pipe','pipe','inherit']});
+  const infer=msg=>worker.stdin.write(JSON.stringify(msg)+'\n');
+  const service=createService({teams,infer,ready:()=>ready,primaryBusy:()=>busy});
+  readline.createInterface({input:worker.stdout}).on('line',line=>{try{const msg=JSON.parse(line);if(msg.type==='ready'){ready=true;console.log('Stage 5 web policy ready');}else service.botChoice(msg);}catch{service.fail();process.exit(1);}});
+  worker.on('exit',()=>{service.fail();process.exit(1);});worker.on('error',()=>process.exit(1));
+  // Refresh jobs have priority: do not admit battles while any one is running.
+  const refresh=()=>execFile('/usr/bin/systemctl',['list-units','--state=activating,active','--type=service','--no-legend','--plain'],{timeout:3000},(error,stdout)=>{busy=Boolean(error)||/^\s*tinkatool-(?:daily|tournaments(?:-live)?|ladder)\.service\s/m.test(stdout||'');});
+  if(process.platform==='linux'){refresh();setInterval(refresh,10000).unref();}
+  setInterval(()=>service.tick(),2000).unref();
+  const server=http.createServer(async(req,res)=>{
+    const send=(status,body)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(body));};
+    const owner=req.headers['x-tinkaton-owner'];if(typeof owner!=='string'||!/^[a-f0-9]{64}$/.test(owner))return send(403,{error:'Invalid battle session.'});
+    try{
+      if(req.method==='GET'&&req.url==='/session')return send(200,service.status(owner));
+      if(req.method!=='POST')return send(404,{error:'Not found.'});
+      let body='';for await(const chunk of req){body+=chunk;if(body.length>24000)return send(413,{error:'Team is too large.'});}
+      const data=JSON.parse(body||'{}');
+      if(req.url==='/session')return send(200,service.create(owner,data.paste));
+      if(req.url==='/cancel')return send(200,service.cancel(owner));
+      if(req.url==='/choice'){
+        const s=service.status(owner);if(s.state!=='playing')throw Error('No active battle.');
+        // Owner lookup remains inside this service; no user-supplied room identifiers.
+        service.choose(owner,data.id,data.index);return send(200,service.status(owner));
+      }
+      send(404,{error:'Not found.'});
+    }catch(error){send(error.status||400,{error:error.message});}
+  });
+  server.requestTimeout=10000;server.headersTimeout=10000;server.listen(Number(process.env.BATTLE_PORT||3002),'127.0.0.1');
+  process.on('SIGTERM',()=>{worker.kill();process.exit(0);});
+}
+if(require.main===module)main().catch(()=>process.exit(1));
+module.exports={Battle,createService,resourceAvailable};

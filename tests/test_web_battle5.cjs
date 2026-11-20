@@ -1,0 +1,42 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),{spawn}=require('node:child_process'),readline=require('node:readline');
+const {createService}=require('../tools/web_battle5.cjs');
+const features=require('../tools/live_stage5_features.cjs');
+const {Teams}=require('../vendor/pokemon-showdown/dist/sim');
+const teams=JSON.parse(fs.readFileSync('artifacts/serving-stage5/teams.json'));
+async function main(){
+  const worker=spawn(process.env.PYTHON||'python3',['-m','vgc_pipeline.web_policy5'],{stdio:['pipe','pipe','inherit']});
+  const infer=msg=>worker.stdin.write(JSON.stringify(msg)+'\n');
+  let ready=false,resources=false,primary=false;
+  const service=createService({teams:teams.slice(0,2),infer,ready:()=>ready,resources:()=>resources,primaryBusy:()=>primary});
+  readline.createInterface({input:worker.stdout}).on('line',line=>{const msg=JSON.parse(line);if(msg.type==='ready')ready=true;else service.botChoice(msg);});
+  try{
+    const until=Date.now()+120000;while(!ready){if(Date.now()>until)throw Error('Policy startup timed out');await new Promise(r=>setTimeout(r,20));}
+    const paste=Teams.export(Teams.unpack(teams[0].packed),{useStatPoints:true});
+    assert.equal(service.create('alice',paste).state,'queued');assert.equal(service.status('bob').state,'idle');
+    assert.throws(()=>service.create('alice',paste),/already/);assert.throws(()=>service.create('invalid','not a team'),/six/);
+    resources=true;primary=true;service.tick();assert.equal(service.status('alice').state,'queued');primary=false;service.tick();
+    assert.equal(service.status('alice').state,'playing');assert.equal(service.create('bob',paste).state,'queued');
+    assert.throws(()=>service.choose('bob',1,0),/No active/);assert.equal(service.status('bob').request,undefined);
+    const view=features.createView();let previous=[],decisions=0;
+    while(Date.now()<until){
+      const state=service.status('alice');
+      assert(!JSON.stringify(state).includes(teams[1].packed));
+      if(state.state==='finished'){console.log('Web battle completed with frozen Stage 5:',decisions,'human decisions');break;}
+      const req=state.request;
+      if(req){
+        let overlap=Math.min(previous.length,state.log.length);while(overlap&&!previous.slice(-overlap).every((line,i)=>line===state.log[i]))overlap--;
+        for(const line of state.log.slice(overlap))features.update(view,line);previous=state.log.slice();
+        assert.equal(req.raw.side.id,'p1');assert([4,6].includes(req.raw.side.pokemon.length));assert(!('p2' in req.raw));
+        const encoded=features.encode(view,req.raw);const best=encoded.tactical.reduce((best,x,i)=>x.score>encoded.tactical[best].score?i:best,0);
+        const index=req.choices.indexOf(encoded.choices[best]);assert(index>=0);
+        assert.throws(()=>service.choose('alice',-1,index),/turn changed/);service.choose('alice',req.id,index);decisions++;
+        if(decisions>300)throw Error('Battle did not finish');
+      }
+      await new Promise(r=>setTimeout(r,10));
+    }
+    assert.equal(service.status('alice').state,'finished');service.cancel('bob');assert.equal(service.status('bob').state,'idle');
+    console.log('Owner isolation, CTS player view, queue, primary-job and memory admission gates passed');
+  }finally{worker.kill();service.cancel('alice');service.cancel('bob');}
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});

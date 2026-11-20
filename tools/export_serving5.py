@@ -23,7 +23,7 @@ def export():
     corpus = json.loads((ROOT / saved['config']['corpus_path']).read_text())
     teams = list({t['packed']: {'id': t['id'], 'packed': t['packed'], 'paste': t['paste']} for t in corpus['train']}.values())
     (out / 'teams.json').write_text(json.dumps(teams), encoding='utf-8')
-    paths = [out / 'weights.pt', out / 'teams.json'] + list((ROOT / 'tools').glob('*.cjs')) + [ROOT / 'vgc_pipeline/model5.py']
+    paths = [out / 'weights.pt', out / 'teams.json'] + list((ROOT / 'tools').glob('*.cjs')) + [ROOT / 'vgc_pipeline/model5.py', ROOT / 'vgc_pipeline/web_policy5.py']
     manifest = {'variant': 'Frozen Stage 5 Final', 'source_sha256': EXPECTED, 'encoding': saved['encoding'],
                 'weights': 'artifacts/serving-stage5/weights.pt', 'teams': 'artifacts/serving-stage5/teams.json',
                 'training_teams': len(teams), 'sha256': {p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}}
