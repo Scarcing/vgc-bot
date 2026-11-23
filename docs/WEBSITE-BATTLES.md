@@ -151,3 +151,11 @@ state without touching active field HP. Stat bars sit above sprite regions;
 roster icons scale with the field container. Idle polls preserve the native team
 picker element. See the website repository's docs/ANIMATION-SOURCES.md for the
 pinned CC0 move recipe attribution.
+
+Battle presentation uses an independent background/terrain/weather/room stack.
+Rain is static blue dashes, and Trick Room is a transparent pink grid room. A
+random uint32 background seed is assigned once per battle and exported with logs
+for consistent shared/HTML replay backgrounds. Damage does not animate the
+sprite; an explicit faint flag removes it once at the faint event. The client
+shows all six preview Pokémon standing in rows and uses a custom image listbox
+for saved teams. These changes do not alter the four-battle limit or model.

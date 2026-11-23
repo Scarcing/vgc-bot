@@ -90,7 +90,7 @@ async function importTeamInput(input,fetcher=fetch){
 
 class Battle {
   constructor(team,opponent,infer,onEnd){
-    this.battleKey=randomUUID();this.state='playing';this.log=[];this.preview={p1:[],p2:[]};this.board={preview:[],facts:[]};this.field={p1:[],p2:[]};this.turn=0;this.serial=0;this.request=null;this.botView=features.createView();this.botPending=null;this.infer=infer;this.onEnd=onEnd;this.touched=Date.now();this.started=Date.now();this.lastAction=Date.now();
+    this.battleKey=randomUUID();this.backgroundSeed=randomInt(0x100000000);this.state='playing';this.log=[];this.preview={p1:[],p2:[]};this.board={preview:[],facts:[]};this.field={p1:[],p2:[]};this.turn=0;this.serial=0;this.request=null;this.botView=features.createView();this.botPending=null;this.infer=infer;this.onEnd=onEnd;this.touched=Date.now();this.started=Date.now();this.lastAction=Date.now();
     this.stream=new BattleStream();this.channels=getPlayerStreams(this.stream);
     this.effectTimers=new EffectTimers();
     this.roster=new PublicRoster();
@@ -137,13 +137,14 @@ class Battle {
     const fieldMon=ident=>{const at=/^p[12][ab]:/.test(ident||'')?this.field[ident.slice(0,2)]?.[ident[2]==='b'?1:0]:null;return at&&at.ident.replace(/^p[12][ab]?: /,'')===ident.replace(/^p[12][ab]?: /,'')?at:null;};
     if(kind==='poke'&&this.preview[p[2]])this.preview[p[2]].push(p[3]);
     if(kind==='turn')this.turn=Number(p[2]);
-    if(['switch','drag','replace'].includes(kind)){const previous=kind==='replace'?this.field[side]?.[slot]:null;this.field[side][slot]={...previous,ident:p[2],details:p[3],condition:p[4]||previous?.condition,boosts:previous?.boosts||{}};}
+    if(['switch','drag','replace'].includes(kind)){const previous=kind==='replace'?this.field[side]?.[slot]:null;this.field[side][slot]={...previous,ident:p[2],details:p[3],condition:p[4]||previous?.condition,fainted:false,boosts:previous?.boosts||{}};}
     const mon=fieldMon(p[2]);
     if(['turn','upkeep'].includes(kind))for(const m of [...this.field.p1,...this.field.p2])if(m)m.protection='';
     if(mon){
       if(['-damage','-heal','-sethp'].includes(kind))mon.condition=p[3];
+      if(kind==='-heal'&&!/^0(?: |$)/.test(p[3]))mon.fainted=false;
       if(kind==='-heal'&&p.some(v=>v.includes('Revival Blessing')))mon.status='';
-      if(kind==='faint')mon.condition='0 fnt';
+      if(kind==='faint'){mon.condition='0 fnt';mon.fainted=true;}
       if(['-singleturn','-activate'].includes(kind)&&/^(?:move: )?(Protect|Detect|Spiky Shield|King.s Shield|Baneful Bunker|Silk Trap|Burning Bulwark|Obstruct|Max Guard|Wide Guard|Quick Guard)$/.test(p[3]||'')){mon.protection=p[3].replace('move: ','');if(/Wide Guard|Quick Guard/.test(p[3]))for(const m of this.field[side])if(m)m.protection=mon.protection;}
       if(kind==='-status')mon.status=p[3];if(kind==='-curestatus')mon.status='';
       if(kind==='-boost'||kind==='-unboost')mon.boosts[p[3]]=(mon.boosts[p[3]]||0)+(kind==='-boost'?1:-1)*Number(p[4]);
@@ -172,7 +173,7 @@ class Battle {
   }
   botChoice(msg){if(this.state!=='playing'||this.botPending?.id!==msg.id)return;const choice=this.botPending.choices[msg.index];if(!choice)return this.finish('Battle stopped.');this.botPending=null;this.channels.p2.write(choice);}
   finish(result){if(this.state!=='playing')return;this.state='finished';this.result=result;this.request=null;this.botPending=null;this.stream.writeEnd();this.onEnd();}
-  view(){return {battleKey:this.battleKey,logStart:Math.max(0,this.log.length-600),logTotal:this.log.length,state:this.state,result:this.result,turn:this.turn,preview:this.preview,roster:this.roster?.view(),field:this.field,weather:this.weather,terrain:this.terrain,effects:this.effects||[],effectTimers:this.effectTimers?.view()||[],ownTeam:this.ownTeam||[],log:this.log.slice(-600),request:this.request,error:this.error,remainingSeconds:Math.max(0,180-Math.floor((Date.now()-this.lastAction)/1000))};}
+  view(){return {battleKey:this.battleKey,backgroundSeed:this.backgroundSeed,logStart:Math.max(0,this.log.length-600),logTotal:this.log.length,state:this.state,result:this.result,turn:this.turn,preview:this.preview,roster:this.roster?.view(),field:this.field,weather:this.weather,terrain:this.terrain,effects:this.effects||[],effectTimers:this.effectTimers?.view()||[],ownTeam:this.ownTeam||[],log:this.log.slice(-600),request:this.request,error:this.error,remainingSeconds:Math.max(0,180-Math.floor((Date.now()-this.lastAction)/1000))};}
 }
 
 function resourceAvailable(){
@@ -218,7 +219,7 @@ function createService({teams,infer,ready=()=>true,resources=resourceAvailable,p
     }
     pump();
   }
-  return {status,create,cancel,tick,download:owner=>{const battle=sessions.get(owner)?.battle;if(battle?.state!=='finished')throw Error('Finish the battle before downloading its log.');return {log:battle.log,result:battle.result};},choose:(owner,id,index)=>{const battle=sessions.get(owner)?.battle;if(!battle)throw Error('No active battle.');battle.choose(id,index);},botChoice:msg=>active.get(msg.battle)?.battle?.botChoice(msg),fail:()=>{failed=true;for(const entry of [...active.values()])entry.battle?.finish('Tinkaton disconnected. Please start a new battle.');}};
+  return {status,create,cancel,tick,download:owner=>{const battle=sessions.get(owner)?.battle;if(battle?.state!=='finished')throw Error('Finish the battle before downloading its log.');return {log:battle.log,result:battle.result,backgroundSeed:battle.backgroundSeed};},choose:(owner,id,index)=>{const battle=sessions.get(owner)?.battle;if(!battle)throw Error('No active battle.');battle.choose(id,index);},botChoice:msg=>active.get(msg.battle)?.battle?.botChoice(msg),fail:()=>{failed=true;for(const entry of [...active.values()])entry.battle?.finish('Tinkaton disconnected. Please start a new battle.');}};
 }
 
 async function main(){

@@ -56,7 +56,7 @@ async function main(){
     assert.equal(service.create('alice',paste).state,'queued');assert.equal(service.status('bob').state,'idle');
     assert.throws(()=>service.create('alice',paste),/already/);assert.throws(()=>service.create('invalid','not a team'),/six/);
     resources=true;primary=true;service.tick();assert.equal(service.status('alice').state,'queued');primary=false;service.tick();
-    assert.equal(service.status('alice').state,'playing');
+    assert.equal(service.status('alice').state,'playing');assert(Number.isInteger(service.status('alice').backgroundSeed));assert(service.status('alice').backgroundSeed>=0&&service.status('alice').backgroundSeed<=0xffffffff);
     for(const owner of ['slot2','slot3','slot4'])assert.equal(service.create(owner,paste).state,'playing');
     assert.equal(service.create('bob',paste).state,'queued');
     assert.throws(()=>service.choose('bob',1,0),/No active/);assert.equal(service.status('bob').request,undefined);
@@ -81,7 +81,7 @@ async function main(){
       }
       await new Promise(r=>setTimeout(r,10));
     }
-    assert.equal(service.status('alice').state,'finished');assert(service.download('alice').log.some(line=>line==='|start'));assert.throws(()=>service.download('bob'),/Finish/);service.cancel('bob');assert.equal(service.status('bob').state,'idle');
+    assert.equal(service.status('alice').state,'finished');assert(service.download('alice').log.some(line=>line==='|start'));assert.equal(service.download('alice').backgroundSeed,service.status('alice').backgroundSeed);assert.throws(()=>service.download('bob'),/Finish/);service.cancel('bob');assert.equal(service.status('bob').state,'idle');
     console.log('Owner isolation, CTS player view, queue, primary-job and memory admission gates passed');
   }finally{service.fail();worker.kill();}
 }
