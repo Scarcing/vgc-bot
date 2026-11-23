@@ -51,3 +51,38 @@ Use a real Python executable if `python` resolves to the Windows Store alias. `d
 The current live adapter reads its Showdown password from the user-scoped Windows Credential Manager and passes it to the local Node transport only at runtime. Historical adapters also support runtime prompts or environment variables. Credentials are not committed to this repository.
 
 Training and evaluation run against loopback-only local simulators. Live play is a separate, bounded evaluation stage after the offline gates pass.
+
+## Open-sheet BO3 transfer (20 November 2026)
+
+`configs/stage6-20261120.json` initializes a separate model from the immutable
+Stage 5 Final checkpoint. The first 2 million aggregate actor decisions train
+open-sheet individual games; subsequent batches train complete first-to-two-win
+sets. Teams stay fixed within a set, selections may change each game, and the
+learner retains recurrent memory and player-filtered history between games.
+Opponent moves, abilities and initial items are public; exact stats, spreads and
+the current game's selected four remain hidden. Existing public speed-order
+inference carries across games. All model parameters can update.
+
+Windows task `VGC-Bot-Stage6-20261120` runs the local supervisor independently of
+Codex and retries at Windows logon. The authorized window pauses at **23 November
+2026, 09:00 HKT**, retaining policy, optimizer, counters and random state for
+manual continuation. Deadline pausing releases simulator and GPU resources;
+`paused_deadline` is a resumable state. Recovery never extends that deadline.
+The existing 320 W GPU cap, 78/72 C thermal hysteresis, 26 GiB job-memory limit,
+90% CPU cap, 12 GiB Torch VRAM budget and system reserves remain enforced.
+A reset driver power cap causes a resource pause until 320 W is restored.
+
+```powershell
+.\stage6.ps1 status
+.\stage6.ps1 pause
+.\stage6.ps1 resume
+# After the original window expires, supply a newly authorized deadline:
+# .\stage6.ps1 resume -Until '2026-11-25T09:00:00+08:00'
+```
+
+Progress and checkpoints are under `artifacts/stage6-20261120/`; `status.json`
+contains phase, decisions, optimizer updates, BO3 set count and hardware telemetry.
+The 472/38/38 training/validation/test team split is preserved. Periodic small
+development checks use full BO3 sets against frozen Stage 5 Final through a naive
+OTS adapter; they do not establish ladder strength. This run makes no public
+Showdown connections. The historical live client remains a separate CTS client.
