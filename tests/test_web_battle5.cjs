@@ -35,6 +35,12 @@ async function main(){
   await assert.rejects(()=>importTeamInput('https://pokepast.es/1234567890abcdef',async()=>new Response('x'.repeat(100001))),/Could not read/);
   const fixture=Object.assign(Object.create(Battle.prototype),{log:[],preview:{p1:[],p2:[]},field:{p1:[],p2:[]},state:'playing',lastAction:Date.now()});
   fixture.publicEvent('|switch|p1a: Mimikyu|Mimikyu, L50|100/200');fixture.publicEvent('|switch|p2a: Incineroar|Incineroar, L50|100/100');fixture.publicEvent('|-sethp|p1a: Mimikyu|86/200|p2a: Incineroar|43/100');assert.equal(fixture.field.p2[0].condition,'43/100');assert.equal(fixture.field.p1[0].condition,'86/200');fixture.publicEvent('|replace|p2a: Zoroark|Zoroark, L50');assert.equal(fixture.field.p2[0].condition,'43/100');fixture.log=[];
+  const revival=Object.assign(Object.create(Battle.prototype),{log:[],preview:{p1:[],p2:[]},field:{p1:[],p2:[]},ownTeam:[{ident:'p1: Salamence',condition:'0 fnt'},{ident:'p1: Incineroar',condition:'70/200'}],state:'playing',lastAction:Date.now()});
+  revival.publicEvent('|switch|p1a: Incineroar|Incineroar, L50|70/200');revival.publicEvent('|switch|p1b: Pawmot|Pawmot, L50|160/160');
+  revival.publicEvent('|-heal|p1: Salamence|100/200|[from] move: Revival Blessing');assert.equal(revival.field.p1[0].condition,'70/200');assert.equal(revival.field.p1[1].condition,'160/160');assert.equal(revival.ownTeam[0].condition,'100/200');
+  revival.publicEvent('|-heal|p1a: Salamence|120/200|[from] move: Revival Blessing');assert.equal(revival.field.p1[0].condition,'70/200');
+  revival.publicEvent('|-singleturn|p1a: Incineroar|Protect');assert.equal(revival.field.p1[0].protection,'Protect');revival.publicEvent('|upkeep');assert.equal(revival.field.p1[0].protection,'');
+  const revivedRoster=new PublicRoster();revivedRoster.event('|poke|p2|Salamence, L50');revivedRoster.event('|switch|p2a: Salamence|Salamence, L50|100/100');revivedRoster.event('|faint|p2a: Salamence');revivedRoster.event('|switch|p2a: Incineroar|Incineroar, L50|100/100');revivedRoster.event('|-heal|p2: Salamence|50/100|[from] move: Revival Blessing');assert.equal(revivedRoster.view().p2[0].fainted,false);assert.equal(revivedRoster.view().p2[0].condition,'50/100');
   fixture.publicEvent('|-fieldstart|move: Grassy Terrain');fixture.publicEvent('|-fieldstart|move: Trick Room');fixture.publicEvent('|-fieldend|move: Trick Room');
   assert.equal(fixture.terrain,'move: Grassy Terrain');assert.deepEqual(fixture.effects,['move: Grassy Terrain']);
   for(let n=1;n<=700;n++)fixture.publicEvent('|turn|'+n);

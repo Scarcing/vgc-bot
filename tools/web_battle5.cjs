@@ -27,7 +27,7 @@ class EffectTimers {
     const value=side?p[3]:p[2],id=effectId(value),key=weather?'weather':side?p[2].slice(0,2)+':'+id:'field:'+id;
     if(weather&&id==='none'){this.active.delete(key);return;}
     const actor=p.find(value=>value.startsWith('[of] '))?.slice(5)||(this.lastMove?.id===id?this.lastMove.actor:null);
-    const own=actor?.startsWith('p1'),mon=own?ownTeam.find(mon=>mon.ident.replace(/^p1: /,'')===actor.replace(/^p1[ab]: /,'')):null;
+    const own=actor?.startsWith('p1'),mon=own?ownTeam.find(mon=>mon.ident.replace(/^p1: /,'')===actor.replace(/^p1[ab]?: /,'')):null;
     const item=mon?effectId(mon.item):null;
     let min=null,max=null;
     const rock={raindance:'damprock',sunnyday:'heatrock',sandstorm:'smoothrock',snow:'icyrock',snowscape:'icyrock',hail:'icyrock'}[id];
@@ -44,17 +44,19 @@ const rosterSpecies=details=>{const name=String(details||'').split(',')[0],p=dex
 class PublicRoster {
   constructor(){this.p1=[];this.p2=[];this.appearances=[];this.slots={};}
   ownRequest(raw){
-    if(raw.teamPreview)this.p1=raw.side.pokemon.map((mon,i)=>({details:mon.details,base:rosterSpecies(mon.details),selected:null,fainted:false,ownIndex:i}));
-    else for(const mon of this.p1){const index=raw.side.pokemon.findIndex(p=>rosterSpecies(p.details)===mon.base),selected=raw.side.pokemon[index];mon.selected=Boolean(selected);mon.ownIndex=index;mon.fainted=Boolean(selected?.condition.includes('fnt'));}
+    if(raw.teamPreview)this.p1=raw.side.pokemon.map((mon,i)=>({details:mon.details,base:rosterSpecies(mon.details),selected:null,fainted:false,ownIndex:i,ident:mon.ident,condition:mon.condition}));
+    else for(const mon of this.p1){const index=raw.side.pokemon.findIndex(p=>rosterSpecies(p.details)===mon.base),selected=raw.side.pokemon[index];mon.selected=Boolean(selected);mon.ownIndex=index;mon.fainted=Boolean(selected?.condition.includes('fnt'));mon.condition=selected?.condition;}
   }
   event(line){
     const p=line.split('|'),kind=p[1];
     if(kind==='poke'&&p[2]==='p2')this.p2.push({details:p[3],base:rosterSpecies(p[3])});
+    if(p[2]?.startsWith('p1')&&['-damage','-heal','faint'].includes(kind)){const own=this.p1.find(m=>m.ident?.replace(/^p1[ab]?: /,'')===p[2].replace(/^p1[ab]?: /,''));if(own){own.condition=kind==='faint'?'0 fnt':p[3];own.fainted=/^0(?: |$)/.test(own.condition);}}
     if(!p[2]?.startsWith('p2'))return;
     const slot=p[2].slice(0,3);
-    if(kind==='switch'||kind==='drag'){const mon={base:rosterSpecies(p[3]),fainted:false};this.appearances.push(mon);this.slots[slot]=mon;}
-    if(kind==='replace'&&this.slots[slot])this.slots[slot].base=rosterSpecies(p[3]);
-    if(kind==='faint'&&this.slots[slot])this.slots[slot].fainted=true;
+    if(kind==='switch'||kind==='drag'){const mon={base:rosterSpecies(p[3]),ident:p[2],condition:p[4],fainted:false};this.appearances.push(mon);this.slots[slot]=mon;}
+    if(kind==='replace'&&this.slots[slot]){this.slots[slot].base=rosterSpecies(p[3]);this.slots[slot].ident=p[2];}
+    if(kind==='faint'&&this.slots[slot]){this.slots[slot].fainted=true;this.slots[slot].condition='0 fnt';}
+    if(['-heal','-damage'].includes(kind))for(const mon of this.appearances)if(mon.ident?.replace(/^p2[ab]?: /,'')===p[2].replace(/^p2[ab]?: /,'')){mon.condition=p[3];mon.fainted=/^0(?: |$)/.test(p[3]);}
     if(kind==='swap'){const other='p2'+(+p[3]===0?'a':'b');[this.slots[slot],this.slots[other]]=[this.slots[other],this.slots[slot]];}
   }
   view(){
@@ -62,7 +64,7 @@ class PublicRoster {
     // An unrevealed Illusion user can still be disguised as a fifth preview species.
     const ambiguous=this.p2.some(mon=>/^(Zoroark|Zorua)/.test(mon.base)&&!seen.has(mon.base));
     const complete=seen.size===4&&!ambiguous;
-    return {p1:this.p1.map(({details,selected,fainted,ownIndex})=>({details,selected,fainted,ownIndex})),p2:this.p2.map(mon=>({details:mon.details,selected:seen.has(mon.base)?true:complete?false:null,fainted:this.appearances.some(p=>p.base===mon.base&&p.fainted)}))};
+    return {p1:this.p1.map(({details,selected,fainted,ownIndex,condition,ident})=>({details,selected,fainted,ownIndex,condition,ident})),p2:this.p2.map(mon=>({details:mon.details,selected:seen.has(mon.base)?true:complete?false:null,fainted:Boolean(this.appearances.findLast(p=>p.base===mon.base)?.fainted),condition:this.appearances.findLast(p=>p.base===mon.base)?.condition,ident:this.appearances.findLast(p=>p.base===mon.base)?.ident}))};
   }
 }
 async function importTeamInput(input,fetcher=fetch){
@@ -131,14 +133,18 @@ class Battle {
   publicEvent(line){
     (this.roster??=new PublicRoster()).event(line);
     (this.effectTimers??=new EffectTimers()).event(line,this.ownTeam);
-    const p=line.split('|'),kind=p[1],side=p[2]?.slice(0,2),slot=p[2]?.[2]==='b'?1:0;
+    const p=line.split('|'),kind=p[1],side=p[2]?.slice(0,2),slot=/^p[12][ab]:/.test(p[2]||'')?(p[2][2]==='b'?1:0):-1;
+    const fieldMon=ident=>{const at=/^p[12][ab]:/.test(ident||'')?this.field[ident.slice(0,2)]?.[ident[2]==='b'?1:0]:null;return at&&at.ident.replace(/^p[12][ab]?: /,'')===ident.replace(/^p[12][ab]?: /,'')?at:null;};
     if(kind==='poke'&&this.preview[p[2]])this.preview[p[2]].push(p[3]);
     if(kind==='turn')this.turn=Number(p[2]);
     if(['switch','drag','replace'].includes(kind)){const previous=kind==='replace'?this.field[side]?.[slot]:null;this.field[side][slot]={...previous,ident:p[2],details:p[3],condition:p[4]||previous?.condition,boosts:previous?.boosts||{}};}
-    const mon=this.field[side]?.[slot];
+    const mon=fieldMon(p[2]);
+    if(['turn','upkeep'].includes(kind))for(const m of [...this.field.p1,...this.field.p2])if(m)m.protection='';
     if(mon){
       if(['-damage','-heal','-sethp'].includes(kind))mon.condition=p[3];
+      if(kind==='-heal'&&p.some(v=>v.includes('Revival Blessing')))mon.status='';
       if(kind==='faint')mon.condition='0 fnt';
+      if(['-singleturn','-activate'].includes(kind)&&/^(?:move: )?(Protect|Detect|Spiky Shield|King.s Shield|Baneful Bunker|Silk Trap|Burning Bulwark|Obstruct|Max Guard|Wide Guard|Quick Guard)$/.test(p[3]||'')){mon.protection=p[3].replace('move: ','');if(/Wide Guard|Quick Guard/.test(p[3]))for(const m of this.field[side])if(m)m.protection=mon.protection;}
       if(kind==='-status')mon.status=p[3];if(kind==='-curestatus')mon.status='';
       if(kind==='-boost'||kind==='-unboost')mon.boosts[p[3]]=(mon.boosts[p[3]]||0)+(kind==='-boost'?1:-1)*Number(p[4]);
       if(kind==='-clearboost')mon.boosts={};
@@ -150,8 +156,9 @@ class Battle {
       if(kind==='-start'){mon.volatiles??=[];if(!mon.volatiles.includes(p[3]))mon.volatiles.push(p[3]);}
       if(kind==='-end')mon.volatiles=mon.volatiles?.filter(v=>v!==p[3]);
     }
-    if(kind==='-sethp')for(let i=2;i+1<p.length;i+=2){const target=p[i],targetSide=target.slice(0,2),targetSlot=target[2]==='b'?1:0,affected=this.field[targetSide]?.[targetSlot];if(affected)affected.condition=p[i+1];if(targetSide==='p1'){const own=this.ownTeam?.find(m=>m.ident.replace(/^p1: /,'')===target.replace(/^p1[ab]: /,''));if(own)own.condition=p[i+1];}}
-    if(side==='p1'&&this.ownTeam){const own=this.ownTeam.find(m=>m.ident.replace(/^p1: /,'')===p[2]?.replace(/^p1[ab]: /,''));if(own&&['-damage','-heal','-sethp','switch','drag','faint'].includes(kind))own.condition=kind==='faint'?'0 fnt':p[['switch','drag'].includes(kind)?4:3];}
+    if(kind==='-sethp')for(let i=2;i+1<p.length;i+=2){const target=p[i],targetSide=target.slice(0,2),affected=fieldMon(target);if(affected)affected.condition=p[i+1];if(targetSide==='p1'){const own=this.ownTeam?.find(m=>m.ident.replace(/^p1: /,'')===target.replace(/^p1[ab]?: /,''));if(own)own.condition=p[i+1];}}
+    if(side==='p1'&&this.ownTeam){const own=this.ownTeam.find(m=>m.ident.replace(/^p1: /,'')===p[2]?.replace(/^p1[ab]?: /,''));if(own&&['-damage','-heal','-sethp','switch','drag','faint'].includes(kind))own.condition=kind==='faint'?'0 fnt':p[['switch','drag'].includes(kind)?4:3];}
+    if(kind==='swap'&&slot>=0&&[0,1].includes(+p[3]))[this.field[side][slot],this.field[side][+p[3]]]=[this.field[side][+p[3]],this.field[side][slot]];
     if(kind==='-weather')this.weather=p[2]==='none'?'':p[2];
     if(kind==='-fieldstart'){this.effects??=[];if(!this.effects.includes(p[2]))this.effects.push(p[2]);}
     if(kind==='-fieldend')this.effects=this.effects?.filter(effect=>effect!==p[2]);

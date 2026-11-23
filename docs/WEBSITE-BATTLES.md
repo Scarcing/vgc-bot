@@ -141,3 +141,13 @@ existing links, while HTML export remains available. Writes are serialized and
 limited to five per browser owner per hour and 60 globally per hour. Existing
 records have no automatic expiry. Replay reads need no battle cookie, inference
 worker or battle slot; replay pages are marked noindex and suppress referrers.
+
+Live playback uses Showdown-derived, type-colored move effects, projectile/beam
+paths, contact hits and field shakes. The normal move stage lasts 1.8 seconds;
+Slow/Normal/Fast buttons persist a browser-local preference. Successful Protect
+variants display a shield on the protected Pokémon until upkeep. Inactive
+Revival Blessing heals are matched by Pokémon identity and update bench/roster
+state without touching active field HP. Stat bars sit above sprite regions;
+roster icons scale with the field container. Idle polls preserve the native team
+picker element. See the website repository's docs/ANIMATION-SOURCES.md for the
+pinned CC0 move recipe attribution.
