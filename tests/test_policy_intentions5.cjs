@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-const {policyIntentions}=require('../tools/web_battle5.cjs');
+const {policyIntentions,Battle}=require('../tools/web_battle5.cjs');
 const raw={side:{pokemon:[{details:'Metagross, L50'},{details:'Incineroar, L50'},{details:'Pelipper, L50'}]},active:[{moves:[{move:'Iron Head'}]},{moves:[{move:'Protect'},{move:'Fake Out'}]}]};
 const field={p1:[{details:'Salamence, L50'},{details:'Rillaboom, L50'}],p2:[]};
 const choices=['move 1 1, move 1','move 1 2 mega, move 2 -1','switch 3, move 1'];
@@ -14,6 +14,9 @@ assert.match(info.combinations[1].actions[0],/Your right slot · Rillaboom \+ Me
 assert.match(info.combinations[1].actions[1],/Tinkaton’s left slot/);
 assert.equal(info.combinations[2].actions[0],'Metagross: Switch to Pelipper');
 assert.equal(info.shownMass,1);
+const playerAdvice=policyIntentions(raw,choices,[.5,.3,.2],{p1:[],p2:[{details:'Gholdengo, L50'},{details:'Tinkaton, L50'}]},3,4,'p1');
+assert.match(playerAdvice.combinations[0].actions[0],/Tinkaton’s left slot · Gholdengo/);
+assert.match(playerAdvice.combinations[1].actions[1],/Your left slot/);
 assert(!('index' in info));assert(!JSON.stringify(info).includes('side'));
 for(const probs of [[.5],[-.1,.9,.2],[NaN,0,1],[0,0,0]])assert.equal(policyIntentions(raw,choices,probs,field,3,4),null);
 assert.equal(policyIntentions({...raw,teamPreview:true},choices,[.5,.3,.2],field,0,1),null);
@@ -21,4 +24,11 @@ const forced=policyIntentions({...raw,forceSwitch:[true,false],side:{pokemon:[{.
 assert.equal(forced.phase,'replacement');assert.equal(forced.slots.length,1);assert.equal(forced.slots[0].options[0].label,'Revive Pelipper');
 const top=policyIntentions(raw,Array(10).fill(choices[0]),Array(10).fill(.1),field,3,4);
 assert.equal(top.combinations.length,8);assert(Math.abs(top.shownMass-.8)<1e-9);
+const pending={id:'advice',requestId:4,raw,choices,turn:3};
+// No channels are supplied: an advice reply must never write a player's move.
+const battle=Object.assign(Object.create(Battle.prototype),{state:'playing',request:{id:5},advicePending:pending,field});
+battle.botChoice({type:'advice',id:'wrong',probabilities:[.5,.3,.2]});assert.equal(battle.advicePending,pending);
+battle.botChoice({type:'advice',id:'advice',probabilities:[.5,.3,.2]});assert.equal(battle.advice,undefined);assert.equal(battle.request.id,5);
+battle.advicePending=pending;battle.request={id:4};battle.botChoice({type:'advice',id:'advice',probabilities:[.5,.3,.2]});
+assert.equal(battle.advice.requestId,4);assert.equal(battle.request.id,4);assert.equal(battle.advicePending,null);
 console.log('Policy marginals, targets, Mega variants, replacements and validation passed');

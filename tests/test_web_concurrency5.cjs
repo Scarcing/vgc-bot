@@ -31,7 +31,7 @@ async function main(){
     const until=Date.now()+180000;
     while(!ready){if(workerError)throw workerError;assert(Date.now()<until,'Policy startup timeout');await pause(20);}
     const paste=i=>Teams.export(Teams.unpack(teams[i].packed),{useStatPoints:true});
-    owners.forEach((owner,i)=>assert.equal(service.create(owner,paste(i)).state,'queued'));
+    owners.forEach((owner,i)=>assert.equal(service.create(owner,paste(i),false,true).state,'queued'));
     assert.throws(()=>service.create('overflow',paste(0)),error=>error.status===429);
     resources=true;primary=true;service.tick();assert.equal(live.size,0);
     primary=false;service.tick();assert.equal(live.size,4);
@@ -55,6 +55,8 @@ async function main(){
       for(const owner of owners){
         const state=service.status(owner),game=games.get(owner),req=state.request;
         if(state.state!=='playing'||!req)continue;
+        if(!req.raw.teamPreview&&!state.advice)continue;
+        if(state.advice){assert.equal(state.advice.requestId,req.id);assert.equal(state.advice.turn,state.turn);}
         assert.equal(req.raw.side.id,'p1');assert(!('p2' in req.raw));
         assert(!JSON.stringify(state).includes(teams[0].packed));
         let overlap=Math.min(game.previous.length,state.log.length);

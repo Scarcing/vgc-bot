@@ -88,7 +88,7 @@ async function importTeamInput(input,fetcher=fetch){
   return {paste:Teams.export(team,{useStatPoints:true}),title};
 }
 
-function policyIntentions(raw,choices,probabilities,field,turn,decision){
+function policyIntentions(raw,choices,probabilities,field,turn,decision,seat='p2'){
   if(raw.teamPreview||!Array.isArray(probabilities)||probabilities.length!==choices.length||!probabilities.every(p=>Number.isFinite(p)&&p>=0&&p<=1))return null;
   const total=probabilities.reduce((a,b)=>a+b,0);if(total<=0)return null;
   const species=mon=>String(mon?.details||'Pokémon').split(',')[0],slots=[];
@@ -97,7 +97,7 @@ function policyIntentions(raw,choices,probabilities,field,turn,decision){
     if(kind==='pass')return {kind:'pass',key:'pass',label:'Wait',detail:'Wait',mega:false};
     if(kind==='switch'){const revive=Boolean(own?.reviving),label=(revive?'Revive ':'Switch to ')+species(raw.side.pokemon[+words[1]-1]);return {kind:revive?'revive':'switch',key:part,label,detail:label,mega:false};}
     const move=raw.active?.[slot]?.moves[+words[1]-1],label=move?.move||move?.id||'Move '+words[1],mega=words.includes('mega');
-    const target=words.slice(2).find(v=>/^-?\d+$/.test(v)),number=Number(target),targetSide=number>0?'p1':'p2',targetSlot=Math.abs(number)-1;
+    const target=words.slice(2).find(v=>/^-?\d+$/.test(v)),number=Number(target),targetSide=number>0?(seat==='p1'?'p2':'p1'):seat,targetSlot=Math.abs(number)-1;
     const targetLabel=target&&number?(targetSide==='p1'?'Your ':'Tinkaton’s ')+(targetSlot===0?'left':'right')+' slot'+(field?.[targetSide]?.[targetSlot]?' · '+species(field[targetSide][targetSlot]):''):'';
     return {kind:'move',key:'move '+words[1],label,detail:label+(targetLabel?' → '+targetLabel:'')+(mega?' + Mega Evolution':''),mega};
   };
@@ -118,7 +118,8 @@ function policyIntentions(raw,choices,probabilities,field,turn,decision){
 }
 
 class Battle {
-  constructor(team,opponent,infer,onEnd){
+  constructor(team,opponent,infer,onEnd,{adviceEnabled=false}={}){
+    this.playerView=features.createView();this.adviceEnabled=adviceEnabled;
     this.battleKey=randomUUID();this.backgroundSeed=randomInt(0x100000000);this.state='playing';this.log=[];this.preview={p1:[],p2:[]};this.board={preview:[],facts:[]};this.field={p1:[],p2:[]};this.turn=0;this.serial=0;this.request=null;this.botView=features.createView();this.botPending=null;this.infer=infer;this.onEnd=onEnd;this.touched=Date.now();this.started=Date.now();this.lastAction=Date.now();
     this.stream=new BattleStream();this.channels=getPlayerStreams(this.stream);
     this.effectTimers=new EffectTimers();
@@ -138,6 +139,7 @@ class Battle {
           this.ownTeam=raw.side.pokemon.map(mon=>({...ownInfo(mon),maxhp:Number(mon.condition.split(' ')[0].split('/')[1])||this.ownTeam?.find(old=>old.ident===mon.ident)?.maxhp||0}));
           const choices=enumerate(raw,this.board);this.lastAction=Date.now();
           this.request={id:++this.serial,raw,choices};
+          this.requestAdvice();
         }else{
           const encoded=features.encode(this.botView,normalizeRequest(raw,'p2'));
           this.intentions=null;
@@ -154,6 +156,7 @@ class Battle {
       if(/^\|(t:|player|uhtml|uhtmlchange|seed|debug|init|title|sentchoice)\|/.test(line))continue;
       if(seat==='p2')features.update(this.botView,line);
       else{
+        if(line.startsWith('|')&&line!=='|')features.update(this.playerView,line);
         updateBoard(this.board,line);
         this.publicEvent(line);
         if(line.startsWith('|win|')||line==='|tie')this.finish(line==='|tie'?'Draw':line.slice(5)==='You'?'You won!':'Tinkaton won.');
@@ -201,7 +204,21 @@ class Battle {
     if(!Number.isInteger(index)||!this.request.choices[index])throw Error('Choose a legal action.');
     const choice=this.request.choices[index];this.request=null;this.lastAction=Date.now();this.channels.p1.write(choice);this.error='';
   }
-  botChoice(msg){if(this.state!=='playing'||this.botPending?.id!==msg.id)return;const pending=this.botPending,choice=pending.choices[msg.index];if(!choice)return this.finish('Battle stopped.');this.intentions=policyIntentions(pending.raw,pending.choices,msg.probabilities,this.field,pending.turn,pending.decision);this.botPending=null;this.channels.p2.write(choice);}
+  requestAdvice(){
+    const req=this.request;
+    if(!this.adviceEnabled||this.state!=='playing'||!req||req.raw.teamPreview||this.advicePending?.requestId===req.id||this.advice?.requestId===req.id)return;
+    const encoded=features.encode(this.playerView,normalizeRequest(req.raw,'p1'));
+    this.advicePending={id:randomUUID(),requestId:req.id,raw:req.raw,choices:encoded.choices,turn:this.playerView.context.turn};
+    const reset=this.lastAdviceRequest!==req.id-1;this.lastAdviceRequest=req.id;
+    this.infer({type:'advice',id:this.advicePending.id,reset,observation:encoded.observation,actions:encoded.actions,action_classes:encoded.action_classes});
+  }
+  adviceChoice(msg){
+    const pending=this.advicePending;if(this.state!=='playing'||pending?.id!==msg.id)return;
+    this.advicePending=null;if(this.request?.id!==pending.requestId)return;
+    const info=policyIntentions(pending.raw,pending.choices,msg.probabilities,this.field,pending.turn,pending.requestId,'p1');
+    this.advice=info?{...info,requestId:pending.requestId}:null;
+  }
+  botChoice(msg){if(msg.type==='advice')return this.adviceChoice(msg);if(this.state!=='playing'||this.botPending?.id!==msg.id)return;const pending=this.botPending,choice=pending.choices[msg.index];if(!choice)return this.finish('Battle stopped.');this.intentions=policyIntentions(pending.raw,pending.choices,msg.probabilities,this.field,pending.turn,pending.decision);this.botPending=null;this.channels.p2.write(choice);}
   finish(result){if(this.state!=='playing')return;this.state='finished';this.result=result;this.request=null;this.botPending=null;this.stream.writeEnd();this.onEnd();}
   view(){return {battleKey:this.battleKey,backgroundSeed:this.backgroundSeed,logStart:Math.max(0,this.log.length-600),logTotal:this.log.length,state:this.state,result:this.result,turn:this.turn,preview:this.preview,roster:this.roster?.view(),field:this.field,weather:this.weather,terrain:this.terrain,effects:this.effects||[],effectTimers:this.effectTimers?.view()||[],ownTeam:this.ownTeam||[],log:this.log.slice(-600),request:this.request,error:this.error,remainingSeconds:Math.max(0,180-Math.floor((Date.now()-this.lastAction)/1000))};}
 }
@@ -219,16 +236,17 @@ function createService({teams,infer,ready=()=>true,resources=resourceAvailable,p
         entry.state='finished';entry.finished=Date.now();active.delete(battleId);
         if(!failed)infer({type:'release',battle:battleId});
         setTimeout(pump,1000).unref();
-      });entry.team=null;
+      },{adviceEnabled:entry.adviceEnabled});entry.team=null;
     }
   }
   function status(owner){
     const s=sessions.get(owner);if(!s)return {state:'idle',available:!failed&&ready()&&resources()&&!primaryBusy(),queued:[...sessions.values()].filter(s=>s.state==='queued').length};
-    s.touched=Date.now();if(s.battle){s.battle.touched=Date.now();const view=s.battle.view();return {...view,intentionsEnabled:s.intentionsEnabled,...(s.intentionsEnabled?{intentions:s.battle.state==='playing'&&s.battle.intentions?.turn===s.battle.turn?s.battle.intentions:null}:{})};}
-    return {state:s.state,intentionsEnabled:s.intentionsEnabled,position:[...sessions.values()].filter(x=>x.state==='queued').indexOf(s)+1,paused:!resources()||primaryBusy()};
+    s.touched=Date.now();if(s.battle){s.battle.touched=Date.now();const b=s.battle,view=b.view();return {...view,intentionsEnabled:s.intentionsEnabled,adviceEnabled:s.adviceEnabled,...(s.intentionsEnabled?{intentions:b.state==='playing'&&b.intentions?.turn===b.turn?b.intentions:null}:{}),...(s.adviceEnabled?{advice:b.state==='playing'&&b.request&&b.advice?.requestId===b.request.id?b.advice:null}:{})};}
+    return {state:s.state,intentionsEnabled:s.intentionsEnabled,adviceEnabled:s.adviceEnabled,position:[...sessions.values()].filter(x=>x.state==='queued').indexOf(s)+1,paused:!resources()||primaryBusy()};
   }
-  function create(owner,paste,intentionsEnabled=false){
+  function create(owner,paste,intentionsEnabled=false,adviceEnabled=false){
     if(typeof intentionsEnabled!=='boolean')throw Error('Choose a valid intentions setting.');
+    if(typeof adviceEnabled!=='boolean')throw Error('Choose a valid advice setting.');
     if(failed||!ready())throw Object.assign(Error('Tinkaton is warming up. Try again shortly.'),{status:503});
     if(sessions.get(owner)&&sessions.get(owner).state!=='finished')throw Error('You already have a battle or queue entry.');
     pump();
@@ -238,10 +256,11 @@ function createService({teams,infer,ready=()=>true,resources=resourceAvailable,p
     const problems=validator.validateTeam(team);if(problems)throw Error(problems.join(' '));
     const finished=[...sessions.entries()].filter(([,s])=>s.state==='finished');
     while(finished.length>=24)sessions.delete(finished.shift()[0]);
-    sessions.set(owner,{team:Teams.pack(team),state:'queued',touched:Date.now(),intentionsEnabled});pump();return status(owner);
+    sessions.set(owner,{team:Teams.pack(team),state:'queued',touched:Date.now(),intentionsEnabled,adviceEnabled});pump();return status(owner);
   }
   function cancel(owner){const s=sessions.get(owner);if(s?.battle?.state==='playing'){s.battle.finish('You forfeited.');return status(owner);}sessions.delete(owner);pump();return {state:'idle'};}
   function setIntentions(owner,enabled){if(typeof enabled!=='boolean')throw Error('Choose a valid intentions setting.');const s=sessions.get(owner);if(!s)throw Error('Start a battle before changing live intentions.');s.intentionsEnabled=enabled;return status(owner);}
+  function setAdvice(owner,enabled){if(typeof enabled!=='boolean')throw Error('Choose a valid advice setting.');const s=sessions.get(owner);if(!s)throw Error('Start a battle before changing advice.');s.adviceEnabled=enabled;if(s.battle){s.battle.adviceEnabled=enabled;s.battle.requestAdvice();}return status(owner);}
   function tick(){
     const now=Date.now();
     for(const [owner,s] of sessions){
@@ -251,7 +270,7 @@ function createService({teams,infer,ready=()=>true,resources=resourceAvailable,p
     }
     pump();
   }
-  return {status,create,cancel,tick,setIntentions,download:owner=>{const battle=sessions.get(owner)?.battle;if(battle?.state!=='finished')throw Error('Finish the battle before downloading its log.');return {log:battle.log,result:battle.result,backgroundSeed:battle.backgroundSeed};},choose:(owner,id,index)=>{const battle=sessions.get(owner)?.battle;if(!battle)throw Error('No active battle.');battle.choose(id,index);},botChoice:msg=>active.get(msg.battle)?.battle?.botChoice(msg),fail:()=>{failed=true;for(const entry of [...active.values()])entry.battle?.finish('Tinkaton disconnected. Please start a new battle.');}};
+  return {status,create,cancel,tick,setIntentions,setAdvice,download:owner=>{const battle=sessions.get(owner)?.battle;if(battle?.state!=='finished')throw Error('Finish the battle before downloading its log.');return {log:battle.log,result:battle.result,backgroundSeed:battle.backgroundSeed};},choose:(owner,id,index)=>{const battle=sessions.get(owner)?.battle;if(!battle)throw Error('No active battle.');battle.choose(id,index);},botChoice:msg=>active.get(msg.battle)?.battle?.botChoice(msg),fail:()=>{failed=true;for(const entry of [...active.values()])entry.battle?.finish('Tinkaton disconnected. Please start a new battle.');}};
 }
 
 async function main(){
@@ -281,8 +300,9 @@ async function main(){
         if(importing>=2)throw Object.assign(Error('Team import is busy. Try again shortly.'),{status:429});
         importing++;try{return send(200,await importTeamInput(data.text));}finally{importing--;}
       }
-      if(req.url==='/session')return send(200,service.create(owner,data.paste,data.intentionsEnabled??false));
+      if(req.url==='/session')return send(200,service.create(owner,data.paste,data.intentionsEnabled??false,data.adviceEnabled??false));
       if(req.url==='/intentions')return send(200,service.setIntentions(owner,data.enabled));
+      if(req.url==='/advice')return send(200,service.setAdvice(owner,data.enabled));
       if(req.url==='/cancel')return send(200,service.cancel(owner));
       if(req.url==='/choice'){
         const s=service.status(owner);if(s.state!=='playing')throw Error('No active battle.');
