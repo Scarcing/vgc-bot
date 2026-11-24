@@ -24,11 +24,10 @@ const forced=policyIntentions({...raw,forceSwitch:[true,false],side:{pokemon:[{.
 assert.equal(forced.phase,'replacement');assert.equal(forced.slots.length,1);assert.equal(forced.slots[0].options[0].label,'Revive Pelipper');
 const top=policyIntentions(raw,Array(10).fill(choices[0]),Array(10).fill(.1),field,3,4);
 assert.equal(top.combinations.length,8);assert(Math.abs(top.shownMass-.8)<1e-9);
-const pending={id:'advice',requestId:4,raw,choices,turn:3};
-// No channels are supplied: an advice reply must never write a player's move.
-const battle=Object.assign(Object.create(Battle.prototype),{state:'playing',request:{id:5},advicePending:pending,field});
-battle.botChoice({type:'advice',id:'wrong',probabilities:[.5,.3,.2]});assert.equal(battle.advicePending,pending);
-battle.botChoice({type:'advice',id:'advice',probabilities:[.5,.3,.2]});assert.equal(battle.advice,undefined);assert.equal(battle.request.id,5);
-battle.advicePending=pending;battle.request={id:4};battle.botChoice({type:'advice',id:'advice',probabilities:[.5,.3,.2]});
-assert.equal(battle.advice.requestId,4);assert.equal(battle.request.id,4);assert.equal(battle.advicePending,null);
+const pending={id:4,raw,choices,turn:3,field};
+const battle=Object.assign(Object.create(Battle.prototype),{state:'playing',request:{id:5},adviceJobs:new Map([['advice',pending]]),field,completeEnd(){}});battle.root=battle;
+battle.botChoice({type:'advice',id:'wrong',probabilities:[.5,.3,.2]});assert.equal(battle.adviceJobs.size,1);
+battle.botChoice({type:'advice',id:'advice',probabilities:[.5,.3,.2]});assert.equal(battle.advice,undefined);assert.equal(battle.request.id,5);assert.deepEqual(pending.probabilities,[.5,.3,.2]);
+battle.adviceJobs.set('advice',pending);battle.request={id:4};battle.botChoice({type:'advice',id:'advice',probabilities:[.5,.3,.2]});
+assert.equal(battle.advice.requestId,4);assert.equal(battle.request.id,4);assert.equal(battle.adviceJobs.size,0);
 console.log('Policy marginals, targets, Mega variants, replacements and validation passed');

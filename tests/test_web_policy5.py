@@ -17,6 +17,20 @@ class RecordingModel:
 
 
 class BattlePolicyTests(unittest.TestCase):
+    def test_two_human_seats_have_independent_advice_memory(self):
+        model = RecordingModel()
+        policies = BattlePolicies(model)
+        policies.handle({'type': 'start', 'battle': 'a'})
+        for seat, value in [('p1', 2), ('p2', 5), ('p1', 3), ('p2', 1)]:
+            reply = policies.handle({'type': 'advice', 'battle': 'a', 'seat': seat, 'id': seat,
+                                     'observation': [value] + [0] * 3240,
+                                     'actions': [[0] * 532], 'action_classes': [0]})
+            self.assertEqual(reply['seat'], seat)
+        self.assertEqual([state[0, 0].item() for state in model.seen], [0, 0, 2, 5])
+        self.assertEqual(policies.hidden['a'][0, 0].item(), 0)
+        policies.handle({'type': 'release', 'battle': 'a'})
+        self.assertEqual(policies.peer_advice_hidden, {})
+
     def test_advice_is_separate_does_not_sample_and_releases_its_memory(self):
         model = RecordingModel()
         policies = BattlePolicies(model)

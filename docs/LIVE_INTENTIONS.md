@@ -29,17 +29,22 @@ must not be introduced through the exporter's broad local tools glob.
 
 ## Player advice
 
-`type: advice` evaluates p1's channel-filtered request and public feature history.
-The worker uses a separate recurrent state keyed by the same active battle ID;
-both memories are released together. Advice returns probabilities without sampling
-or advancing the playing policy's memory. Missing advice decisions reset its own
-memory on the next enabled request rather than using stale recurrent history.
-The model starts advice memory at the first evaluated move request, excluding
+`type: advice` evaluates each human's channel-filtered request and public history.
+The second player's view is remapped to p1 coordinates before encoding; a `seat`
+field selects their separate worker memory. All memories use the active battle
+ID and are released together. Advice does not sample actions or advance the
+playing policy's memory. It starts at the first evaluated move request, excluding
 team preview. This is a policy recommendation, not search or a win estimator.
 
-The web battle caches one advice result per current request. Only opt-in sessions
-enqueue the additional inference. Repeated toggles reuse the result, and late
-replies cannot submit a move or populate another request. Advice summaries use
-p1-relative target labels and require an exact current request ID. They are never
-included in downloads. The same four-battle cap and deployment resource slice
-bound this extra work.
+Every human move request is evaluated once for its private post-game review.
+Live advice reuses that evaluation when enabled. Repeated toggles reuse the
+result, and late replies cannot submit a move or populate another live request.
+A late reply can still complete its submitted decision's post-game comparison.
+Advice summaries require an exact current request ID. Public replay downloads
+omit them; the private analysis panel offers its own comparison JSON download.
+Bot and player matches share the four-match cap and deployment resource slice.
+
+`node tests/test_multiplayer5.cjs` covers complete real-model player matches,
+independent advice, player-view isolation, private comparisons with advice off,
+invitation lifecycle and mixed bot/player queue admission. See the website's
+`docs/SIMULATOR.md` for the user flow and retention limits.

@@ -14,6 +14,7 @@ class BattlePolicies:
         self.model = model
         self.hidden = {}
         self.advice_hidden = {}
+        self.peer_advice_hidden = {}
 
     def handle(self, msg):
         battle = msg['battle']
@@ -27,11 +28,12 @@ class BattlePolicies:
         if msg.get('type') == 'release':
             self.hidden.pop(battle, None)
             self.advice_hidden.pop(battle, None)
+            self.peer_advice_hidden.pop(battle, None)
             return None
         if battle not in self.hidden:
             raise ValueError('Unknown battle')
         advice = msg.get('type') == 'advice'
-        memory = self.advice_hidden if advice else self.hidden
+        memory = (self.peer_advice_hidden if msg.get('seat') == 'p2' else self.advice_hidden) if advice else self.hidden
         if advice and (battle not in memory or msg.get('reset')):
             memory[battle] = torch.zeros(1, self.model.hidden)
         obs = torch.tensor([msg['observation']], dtype=torch.float32)
@@ -47,6 +49,7 @@ class BattlePolicies:
                 index = int(dist.sample().item())
         if advice:
             return {'type': 'advice', 'battle': battle, 'id': msg['id'],
+                    'seat': msg.get('seat', 'p1'),
                     'probabilities': dist.probs[0].tolist()}
         return {'type': 'choice', 'battle': battle, 'id': msg['id'], 'index': index,
                 'probabilities': dist.probs[0].tolist()}
