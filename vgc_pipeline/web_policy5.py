@@ -37,7 +37,8 @@ class BattlePolicies:
             dist, _, hidden = self.model.forward_batch(obs, actions, self.hidden[battle], torch.ones(classes.shape, dtype=torch.bool), classes)
             self.hidden[battle] = hidden
             index = int(dist.sample().item())
-        return {'type': 'choice', 'battle': battle, 'id': msg['id'], 'index': index}
+        return {'type': 'choice', 'battle': battle, 'id': msg['id'], 'index': index,
+                'probabilities': dist.probs[0].tolist()}
 
 
 def main():

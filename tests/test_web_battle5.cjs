@@ -61,12 +61,25 @@ async function main(){
     assert.equal(service.create('bob',paste).state,'queued');
     assert.throws(()=>service.choose('bob',1,0),/No active/);assert.equal(service.status('bob').request,undefined);
     service.cancel('bob');assert.equal(service.status('bob').state,'idle');
-    const view=features.createView();let previous=[],decisions=0;
+    assert(!('intentions' in service.status('alice')));
+    assert.equal(service.setIntentions('alice',true).intentionsEnabled,true);
+    assert(!('intentions' in service.status('slot2')));
+    assert.throws(()=>service.setIntentions('nobody',true),/Start a battle/);
+    assert.throws(()=>service.setIntentions('alice','true'),/valid intentions/);
+    const view=features.createView();let previous=[],decisions=0,intentionDecisions=0;
     while(Date.now()<until){
       const state=service.status('alice');
       assert(!JSON.stringify(state).includes(teams[1].packed));
       if(state.state==='finished'){console.log('Web battle completed with frozen Stage 5:',decisions,'human decisions');break;}
       const req=state.request;
+      if(req&&!req.raw.teamPreview&&!state.intentions){await new Promise(r=>setTimeout(r,10));continue;}
+      if(state.intentions){
+        const info=state.intentions;intentionDecisions++;assert.equal(info.turn,state.turn);assert(info.slots.length>0);
+        for(const slot of info.slots)assert(Math.abs(slot.options.reduce((a,o)=>a+o.probability,0)-1)<1e-5);
+        assert(!('intentions' in service.setIntentions('alice',false)));
+        assert.deepEqual(service.setIntentions('alice',true).intentions,info);
+        assert(!('intentions' in service.status('slot2')));
+      }
       if(req){
         let overlap=Math.min(previous.length,state.log.length);while(overlap&&!previous.slice(-overlap).every((line,i)=>line===state.log[i]))overlap--;
         for(const line of state.log.slice(overlap))features.update(view,line);previous=state.log.slice();
@@ -81,6 +94,7 @@ async function main(){
       }
       await new Promise(r=>setTimeout(r,10));
     }
+    assert(intentionDecisions>0,'real policy probabilities were never available');assert(!('intentions' in service.download('alice')));
     assert.equal(service.status('alice').state,'finished');assert(service.download('alice').log.some(line=>line==='|start'));assert.equal(service.download('alice').backgroundSeed,service.status('alice').backgroundSeed);assert.throws(()=>service.download('bob'),/Finish/);service.cancel('bob');assert.equal(service.status('bob').state,'idle');
     console.log('Owner isolation, CTS player view, queue, primary-job and memory admission gates passed');
   }finally{service.fail();worker.kill();}

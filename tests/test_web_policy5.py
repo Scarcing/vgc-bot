@@ -17,6 +17,24 @@ class RecordingModel:
 
 
 class BattlePolicyTests(unittest.TestCase):
+    def test_probabilities_come_from_the_same_forward_pass_as_the_sample(self):
+        class WeightedModel(RecordingModel):
+            def forward_batch(self, obs, actions, hidden, mask, classes):
+                self.seen.append(hidden.clone())
+                return torch.distributions.Categorical(probs=torch.tensor([[.1, .3, .6]])), None, hidden + 1
+
+        model = WeightedModel()
+        policies = BattlePolicies(model)
+        policies.handle({'type': 'start', 'battle': 'a'})
+        reply = policies.handle({'battle': 'a', 'id': 'request',
+                                 'observation': [0] * 3241,
+                                 'actions': [[0] * 532] * 3, 'action_classes': [0] * 3})
+        self.assertEqual(len(model.seen), 1)
+        self.assertIn(reply['index'], range(3))
+        for actual, expected in zip(reply['probabilities'], [.1, .3, .6]):
+            self.assertAlmostEqual(actual, expected)
+        self.assertEqual(policies.hidden['a'][0, 0].item(), 1)
+
     def test_interleaved_battles_keep_memory_and_response_routing_separate(self):
         model = RecordingModel()
         policies = BattlePolicies(model)
@@ -34,6 +52,8 @@ class BattlePolicyTests(unittest.TestCase):
             reply = choose(battle, amount)
             self.assertEqual(reply['battle'], battle)
             self.assertEqual(reply['id'], battle + '-request')
+            self.assertEqual(reply['probabilities'], [1.0])
+            self.assertEqual(reply['index'], 0)
         self.assertEqual([state[0, 0].item() for state in model.seen], [0, 0, 0, 0, 1])
         self.assertEqual({k: v[0, 0].item() for k, v in policies.hidden.items()},
                          {'a': 6, 'b': 2, 'c': 3, 'd': 4})
