@@ -13,6 +13,21 @@ async function main(){
   const paste=i=>Teams.export(Teams.unpack(teams[i].packed),{useStatPoints:true});
   try{
     const until=Date.now()+120000;while(!ready){assert(Date.now()<until);await pause(20);}
+    const sender={id:'sender-id',username:'sender'},recipient={id:'recipient-id',username:'recipient'},stranger={id:'stranger-id',username:'stranger'};
+    const addressed=service.create('sender',paste(0),false,false,{mode:'pvp',identity:sender,target:recipient});
+    assert.equal(addressed.targetUsername,'recipient');assert(!('code' in addressed));
+    const addressedCode=service.inbox(recipient)[0].code;assert.equal(service.inbox(sender).length,0);assert.equal(service.inbox(null).length,0);
+    assert.equal(service.status('recipient',recipient).incoming[0].from,'sender');
+    assert.throws(()=>service.create('stranger',paste(1),false,false,{mode:'pvp',code:addressedCode,identity:stranger}),e=>e.status===403);
+    assert.throws(()=>service.create('anonymous',paste(1),false,false,{mode:'pvp',code:addressedCode}),e=>e.status===403);
+    assert.throws(()=>service.decline('stranger',addressedCode,stranger),e=>e.status===404);
+    service.decline('recipient',addressedCode,recipient);assert.equal(service.inbox(recipient).length,0);assert.match(service.status('sender').message,/declined/);
+    service.create('sender',paste(0),false,false,{mode:'pvp',identity:sender,target:recipient});const accepted=service.inbox(recipient)[0].code;
+    assert.equal(service.create('recipient',paste(1),false,true,{mode:'pvp',identity:recipient,code:accepted}).state,'playing');assert.equal(service.inbox(recipient).length,0);
+    assert.equal(service.status('recipient').opponentName,'sender');assert.equal(service.status('sender').opponentName,'recipient');service.cancel('recipient');
+    for(let i=0;i<4;i++)service.create('sender'+i,paste(0),false,false,{mode:'pvp',identity:{id:'sender'+i,username:'sender'+i},target:recipient});
+    assert.throws(()=>service.create('overflow-sender',paste(0),false,false,{mode:'pvp',identity:sender,target:recipient}),e=>e.status===429);
+    for(let i=0;i<4;i++)service.cancel('sender'+i);assert.equal(service.inbox(recipient).length,0);
     const host=service.create('alice',paste(0),false,false,{mode:'pvp'});assert.equal(host.state,'waiting');assert.match(host.code,/^[a-f0-9]{32}$/);
     assert.equal(service.status('outsider').state,'idle');assert.throws(()=>service.choose('outsider',1,0),/No active/);
     assert.throws(()=>service.create('alice',paste(1),false,true,{mode:'pvp',code:host.code}),/already|Another player/);
