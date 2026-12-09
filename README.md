@@ -86,3 +86,49 @@ The 472/38/38 training/validation/test team split is preserved. Periodic small
 development checks use full BO3 sets against frozen Stage 5 Final through a naive
 OTS adapter; they do not establish ladder strength. This run makes no public
 Showdown connections. The historical live client remains a separate CTS client.
+
+## M-D v1 feasibility profiles (8 December 2026)
+
+The new simulator is isolated in `vendor/pokemon-showdown-md-v1`, pinned to
+Showdown commit `20923d4372e949f82e4ab10fd94eb45238ecf42d`. The historical M-C
+simulator and checkpoints are preserved. The updated engine implements the
+December balance changes and M-D roster, items and learnsets. Regression checks
+cover Rock Slide's 95% accuracy/20% flinch rate, Commander, Stalwart against
+Substitute, and Flash Fire's boost across Mega Evolution.
+
+Two profiles are prepared and explicitly paused, with zero training updates:
+
+| Profile | Rules | M-C weight initialization |
+|---|---|---|
+| `configs/md-v1-cts.json` | Closed sheets, BO1 | Stage 5 Final |
+| `configs/md-v1-ots.json` | Open sheets, BO3 | Final Stage 6 checkpoint from 24 November |
+
+The user requested **CTS first**, and no training until a further instruction.
+Preparation creates no scheduled task or automatic training window. Explicit
+resume requires a new deadline; OTS requires CTS to have trained first. A shared
+training lock prevents both versions consuming the workstation simultaneously.
+The existing hardware caps and reserves remain in force.
+
+The 7 December public Tinkatool snapshot contains 171 full-spread M-D teams; all
+passed M-D validation. Another 24 M-C teams were selected by the Stage 5 Final
+pilot's historical win score in saved, balanced offline comparisons (at least
+100 games each). These are historical selection scores, not M-D strength claims.
+The shared corpus has 155 training teams (131 M-D/24 M-C), 20 validation teams and
+20 untouched test teams. Five-of-six species near-clones remain within one
+split. Sampling assigns 75% of training probability to M-D teams and 25% to the
+selected M-C teams. Hidden-spread priors use training-team publications only.
+
+```powershell
+.\md-v1.ps1 status -Mode cts
+.\md-v1.ps1 status -Mode ots
+# Only after explicit user authorization, including a new deadline:
+# .\md-v1.ps1 resume -Mode cts -Until 'YYYY-MM-DDTHH:MM:SS+08:00'
+.\md-v1.ps1 pause -Mode cts
+```
+
+Both profiles default to a bounded one-million-decision feasibility budget.
+When authorized, all matching policy parameters can update with a fresh
+optimizer. Tactical teacher losses are disabled for this transition; the
+tactical sidecar remains an approximation. The experiment makes no public
+Showdown connections or ladder-strength claims. Successful engine and inference
+checks establish readiness to test, not playing strength.

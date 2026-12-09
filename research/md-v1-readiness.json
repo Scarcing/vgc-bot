@@ -1,0 +1,6 @@
+{
+  "historical_implementations_verified": true,
+  "training_started": false,
+  "training_order": "cts_first",
+  "checks": "M-D mechanics regression suite and five CPU-only input/privacy/inference checks passed"
+}

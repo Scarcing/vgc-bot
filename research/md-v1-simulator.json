@@ -1,0 +1,293 @@
+{
+  "version": "M-D v1",
+  "upstream": "https://github.com/smogon/pokemon-showdown",
+  "license": "MIT",
+  "simulator_commit": "20923d4372e949f82e4ab10fd94eb45238ecf42d",
+  "historical_commit": "3a766f2cfb5e51c1e428cfe87d0dba91a8f01640",
+  "added": {
+    "species": [
+      {
+        "id": "grumpig",
+        "name": "Grumpig"
+      },
+      {
+        "id": "flygon",
+        "name": "Flygon"
+      },
+      {
+        "id": "zangoose",
+        "name": "Zangoose"
+      },
+      {
+        "id": "seviper",
+        "name": "Seviper"
+      },
+      {
+        "id": "kecleon",
+        "name": "Kecleon"
+      },
+      {
+        "id": "regirock",
+        "name": "Regirock"
+      },
+      {
+        "id": "regice",
+        "name": "Regice"
+      },
+      {
+        "id": "registeel",
+        "name": "Registeel"
+      },
+      {
+        "id": "latias",
+        "name": "Latias"
+      },
+      {
+        "id": "latiasmega",
+        "name": "Latias-Mega"
+      },
+      {
+        "id": "latios",
+        "name": "Latios"
+      },
+      {
+        "id": "latiosmega",
+        "name": "Latios-Mega"
+      },
+      {
+        "id": "porygonz",
+        "name": "Porygon-Z"
+      },
+      {
+        "id": "heatran",
+        "name": "Heatran"
+      },
+      {
+        "id": "heatranmega",
+        "name": "Heatran-Mega"
+      },
+      {
+        "id": "regigigas",
+        "name": "Regigigas"
+      },
+      {
+        "id": "cryogonal",
+        "name": "Cryogonal"
+      },
+      {
+        "id": "cobalion",
+        "name": "Cobalion"
+      },
+      {
+        "id": "terrakion",
+        "name": "Terrakion"
+      },
+      {
+        "id": "virizion",
+        "name": "Virizion"
+      },
+      {
+        "id": "greninjabond",
+        "name": "Greninja-Bond"
+      },
+      {
+        "id": "regieleki",
+        "name": "Regieleki"
+      },
+      {
+        "id": "regidrago",
+        "name": "Regidrago"
+      },
+      {
+        "id": "grafaiai",
+        "name": "Grafaiai"
+      },
+      {
+        "id": "flamigo",
+        "name": "Flamigo"
+      },
+      {
+        "id": "dondozo",
+        "name": "Dondozo"
+      },
+      {
+        "id": "tatsugiri",
+        "name": "Tatsugiri"
+      },
+      {
+        "id": "tatsugiridroopy",
+        "name": "Tatsugiri-Droopy"
+      },
+      {
+        "id": "tatsugiristretchy",
+        "name": "Tatsugiri-Stretchy"
+      },
+      {
+        "id": "tatsugiricurlymega",
+        "name": "Tatsugiri-Curly-Mega"
+      },
+      {
+        "id": "tatsugiridroopymega",
+        "name": "Tatsugiri-Droopy-Mega"
+      },
+      {
+        "id": "tatsugiristretchymega",
+        "name": "Tatsugiri-Stretchy-Mega"
+      }
+    ],
+    "items": [
+      {
+        "id": "heatranite",
+        "name": "Heatranite"
+      },
+      {
+        "id": "latiasite",
+        "name": "Latiasite"
+      },
+      {
+        "id": "latiosite",
+        "name": "Latiosite"
+      },
+      {
+        "id": "tatsugirinite",
+        "name": "Tatsugirinite"
+      },
+      {
+        "id": "adrenalineorb",
+        "name": "Adrenaline Orb"
+      },
+      {
+        "id": "assaultvest",
+        "name": "Assault Vest"
+      },
+      {
+        "id": "choiceband",
+        "name": "Choice Band"
+      },
+      {
+        "id": "choicespecs",
+        "name": "Choice Specs"
+      },
+      {
+        "id": "flameorb",
+        "name": "Flame Orb"
+      },
+      {
+        "id": "mirrorherb",
+        "name": "Mirror Herb"
+      },
+      {
+        "id": "toxicorb",
+        "name": "Toxic Orb"
+      },
+      {
+        "id": "weaknesspolicy",
+        "name": "Weakness Policy"
+      }
+    ],
+    "moves": [
+      {
+        "id": "orderup",
+        "name": "Order Up"
+      },
+      {
+        "id": "conversion",
+        "name": "Conversion"
+      },
+      {
+        "id": "conversion2",
+        "name": "Conversion 2"
+      },
+      {
+        "id": "crushgrip",
+        "name": "Crush Grip"
+      },
+      {
+        "id": "doodle",
+        "name": "Doodle"
+      },
+      {
+        "id": "dragonenergy",
+        "name": "Dragon Energy"
+      },
+      {
+        "id": "lusterpurge",
+        "name": "Luster Purge"
+      },
+      {
+        "id": "magmastorm",
+        "name": "Magma Storm"
+      },
+      {
+        "id": "mistball",
+        "name": "Mist Ball"
+      },
+      {
+        "id": "thundercage",
+        "name": "Thunder Cage"
+      }
+    ],
+    "abilities": [
+      {
+        "id": "auraguard",
+        "name": "Aura Guard"
+      }
+    ]
+  },
+  "move_changes": {
+    "rockslide": {
+      "old_accuracy": 90,
+      "new_accuracy": 95,
+      "old_secondary": {
+        "chance": 30,
+        "volatileStatus": "flinch"
+      },
+      "new_secondary": {
+        "chance": 20,
+        "volatileStatus": "flinch"
+      }
+    },
+    "screech": {
+      "old_accuracy": 85,
+      "new_accuracy": 100,
+      "old_secondary": null,
+      "new_secondary": null
+    },
+    "steelwing": {
+      "old_accuracy": 90,
+      "new_accuracy": 100,
+      "old_secondary": {
+        "chance": 10,
+        "self": {
+          "boosts": {
+            "def": 1
+          }
+        }
+      },
+      "new_secondary": {
+        "chance": 10,
+        "self": {
+          "boosts": {
+            "def": 1
+          }
+        }
+      }
+    },
+    "metalsound": {
+      "old_accuracy": 85,
+      "new_accuracy": 100,
+      "old_secondary": null,
+      "new_secondary": null
+    },
+    "frostbreath": {
+      "old_accuracy": 90,
+      "new_accuracy": 100,
+      "old_secondary": null,
+      "new_secondary": null
+    }
+  },
+  "validation": "Direct engine regression tests: Commander, Stalwart/Substitute, Flash Fire/Mega; all imported teams legal",
+  "source_url": "https://www.pokemon.com/uk/news/pokemon-champions-balance-patch-update-december-2026",
+  "team_source": "https://tinkatool.live/team-library",
+  "team_snapshot_sha256": "33d2d55a44a377f59fe41bce314b6207f98cf797f7ae866696801511e9ba1058"
+}
