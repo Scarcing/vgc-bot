@@ -132,3 +132,37 @@ optimizer. Tactical teacher losses are disabled for this transition; the
 tactical sidecar remains an approximation. The experiment makes no public
 Showdown connections or ladder-strength claims. Successful engine and inference
 checks establish readiness to test, not playing strength.
+
+## CTS World Cup continuation (9 December 2026)
+
+The active CTS profile is now `configs/md-v1-cts-worldcup-20261209.json`, routed
+by `configs/md-v1-active.json`. The original CTS run and pending OTS profile stay
+intact. Training resumes the 5,721,111-decision CTS checkpoint and its Adam/RNG
+state in a separate artifact directory; local and cumulative progress are both
+reported. The authorized deadline is **10 December 2026, 09:00 HKT**, followed by
+a resumable checkpointed pause. Hardware guardrails are unchanged.
+
+`data/md-v1-worldcup-20261209` assigns the 411 World Cup teams to **291 training,
+40 validation and 80 final-test teams**. Connected groups sharing five species
+stay within one split. Both holdouts are independent of the original M-D corpus;
+the final-test families also exclude five-species overlap with the known older
+M-C training corpora listed in the split report. Prior validation/test pools are
+historical checks for this continuation, rather than untouched holdouts.
+
+The combined training pool has **446 teams**: 291 World Cup, 131 prior M-D library,
+and 24 selected M-C teams, sampled with **50% / 35% / 15%** probability. Priors are
+rebuilt using only that training pool. The supplied generated World Cup spreads
+remain fixed audited draws for this stage; they are not player-confirmed values.
+
+Routine evaluation uses the 40 validation teams on a fixed **160-game**, four-leg
+team/seat-balanced schedule every 250,000 decisions, against the frozen
+pre-continuation M-D CTS checkpoint. The best development checkpoint is retained
+separately. The final 80-team test pool is reserved for a later frozen comparison;
+it is not used for gradients, priors or checkpoint selection.
+
+```powershell
+.\md-v1.ps1 status -Mode cts
+.\md-v1.ps1 pause -Mode cts
+```
+
+Artifact directory: `artifacts/md-v1-cts-worldcup-20261209/`.
